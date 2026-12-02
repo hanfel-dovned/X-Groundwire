@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>X identities</title>
+<link rel="stylesheet" href="/apps/x/style.css">
+<script src="/apps/x/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <h1>X identities</h1>
+    <span class="sub">Groundwire comets backed by a thread on X</span>
+    <span class="grow"></span>
+    <span id="conn" class="conn" role="status" aria-live="polite">loading</span>
+  </div>
+</header>
+
+<main>
+  <noscript><p class="banner err">This page needs JavaScript.</p></noscript>
+  <div id="banners" aria-live="polite"></div>
+
+  <section class="panel" aria-labelledby="h-own">
+    <h2 id="h-own">This ship</h2>
+    <div id="own" class="kv"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-add">
+    <h2 id="h-add">Add an identity by post</h2>
+    <p class="hint">Paste the link of the newest key post in the other comet's thread (for a new comet, its
+      spawn reply), or the bare post id. Only the digits are used. This trusts X alone.</p>
+    <div class="addrow">
+      <label class="sr" for="add-in">Post link or id</label>
+      <input id="add-in" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"
+             maxlength="300" placeholder="https://x.com/name/status/1234567890">
+      <button id="add-go" type="button" class="primary">Add</button>
+    </div>
+    <label class="check"><input id="add-accept" type="checkbox">
+      <span>Accept even if the post has replies (I have read the replies on X)</span></label>
+    <p id="add-msg" class="msg" role="status" aria-live="polite"></p>
+    <div id="adds"></div>
+  </section>
+
+  <section class="panel wide" aria-labelledby="h-ids">
+    <div class="panel-head">
+      <h2 id="h-ids">Identities <span id="ids-n" class="count"></span></h2>
+      <span class="grow"></span>
+      <label class="check small"><input id="show-p" type="checkbox"><span>Show @p</span></label>
+    </div>
+    <div id="ids"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-cold">
+    <h2 id="h-cold">Refused recently <span id="cold-n" class="count"></span></h2>
+    <p class="hint">Comets whose attestation failed a check. They are not retried until the time shown.</p>
+    <div id="cold"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-block">
+    <h2 id="h-block">Blocked <span id="block-n" class="count"></span></h2>
+    <div id="block"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-health">
+    <h2 id="h-health">Health</h2>
+    <div id="health" class="kv"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-set">
+    <h2 id="h-set">Settings</h2>
+    <div class="setrow">
+      <label for="set-refresh">Recheck every</label>
+      <input id="set-refresh" type="number" min="1" max="168" step="1" inputmode="numeric">
+      <span>hours (1 to 168)</span>
+      <button id="set-refresh-go" type="button">Save</button>
+    </div>
+    <label class="check"><input id="set-strict" type="checkbox">
+      <span>Strict: refuse a new key whose tip has replies</span></label>
+    <p id="set-msg" class="msg" role="status" aria-live="polite"></p>
+  </section>
+</main>
+
+<footer><span id="foot"></span></footer>
+</body>
+</html>

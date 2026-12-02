@@ -1,0 +1,8 @@
+:~  title+'X'
+    info+'Groundwire comets backed by a thread on X.'
+    color+0x0
+    site+/apps/x
+    version+[0 1 0]
+    website+'https://github.com/hanfel-dovned/X-Groundwire'
+    license+'MIT'
+==

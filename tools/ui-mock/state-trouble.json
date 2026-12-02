@@ -1,0 +1,110 @@
+{
+  "our": "~sampel-ticlyr-dozzod-fipnus--binwet-marzod-ridlur-palnet",
+  "now": 1796212800,
+  "registered": false,
+  "test": true,
+  "base": "http://127.0.0.1:8551",
+  "halt": 1796215800,
+  "refresh": 3600,
+  "strict": true,
+  "busy": {
+    "jobs": 0,
+    "queued": 0
+  },
+  "csrf": "0v1a.2b3c4.d5e6f.7g8h9.mock0",
+  "own": {
+    "ship": "~sampel-ticlyr-dozzod-fipnus--binwet-marzod-ridlur-palnet",
+    "x": true,
+    "state": "failed",
+    "why": "edited",
+    "life": 2,
+    "rift": 0,
+    "jael_life": 1,
+    "jael_rift": 0,
+    "match": false,
+    "replies": 4
+  },
+  "ids": [
+    {
+      "ship": "~nacmev-doplyr-tapfyl-ricmud--sibnul-habsyp-dacwyt-ricmud",
+      "nym": ".resides.inscribed.teaspoon.bullfrog",
+      "status": "forgot",
+      "attested": false,
+      "accepted": false,
+      "loose": false,
+      "source": "packet",
+      "checking": false,
+      "x": {
+        "id": "42",
+        "handle": "alice",
+        "name": "Alice"
+      },
+      "root": "2000000000000000000",
+      "tip": "2000000000000000111",
+      "chain": [
+        "2000000000000000111"
+      ],
+      "life": 1,
+      "rift": 0,
+      "fief": null,
+      "replies": 0,
+      "first": 1796200000,
+      "checked": 1796212000,
+      "due": 1796298400,
+      "strikes": 0,
+      "rival": null,
+      "why": null
+    },
+    {
+      "ship": "~dozryx-tomlyn-fadwer-sigpex--bitmyr-lodnup-harsug-ticdev",
+      "nym": ".candle.orbit.pewter.lantern",
+      "status": "verified",
+      "attested": false,
+      "accepted": true,
+      "loose": false,
+      "source": "packet",
+      "checking": false,
+      "x": {
+        "id": "42",
+        "handle": "alice",
+        "name": "Alice"
+      },
+      "root": "2000000000000000000",
+      "tip": "2000000000000000111",
+      "chain": [
+        "2000000000000000111"
+      ],
+      "life": 1,
+      "rift": 0,
+      "fief": null,
+      "replies": 2,
+      "first": 1796200000,
+      "checked": 1796212000,
+      "due": 1796298400,
+      "strikes": 1,
+      "rival": "2000000000000000777",
+      "why": "unreachable"
+    }
+  ],
+  "cold": [
+    {
+      "ship": "~tabred-ropmyl-hadsev-walnux--lissem-pocdyr-figbus-nartep",
+      "why": "unsettled",
+      "tries": 1,
+      "until": 1796212900,
+      "tip": "2000000000000000511"
+    }
+  ],
+  "adds": [
+    {
+      "tip": "2000000000000000511",
+      "at": 1796212750,
+      "state": "failed",
+      "ship": null,
+      "why": "unsettled"
+    }
+  ],
+  "block": [
+    "~winfep-dablux-normeg-tidsul--racnyd-fosbel-mipter-lagryn"
+  ]
+}

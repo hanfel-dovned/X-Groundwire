@@ -1,0 +1,183 @@
+{
+  "our": "~sampel-ticlyr-dozzod-fipnus--binwet-marzod-ridlur-palnet",
+  "now": 1796212800,
+  "registered": true,
+  "test": false,
+  "base": "",
+  "halt": null,
+  "refresh": 86400,
+  "strict": false,
+  "busy": {
+    "jobs": 1,
+    "queued": 0
+  },
+  "csrf": "0v1a.2b3c4.d5e6f.7g8h9.mock0",
+  "own": {
+    "ship": "~sampel-ticlyr-dozzod-fipnus--binwet-marzod-ridlur-palnet",
+    "x": true,
+    "state": "verified",
+    "why": null,
+    "life": 1,
+    "rift": 0,
+    "jael_life": 1,
+    "jael_rift": 0,
+    "match": true,
+    "replies": 0
+  },
+  "ids": [
+    {
+      "ship": "~nacmev-doplyr-tapfyl-ricmud--sibnul-habsyp-dacwyt-ricmud",
+      "nym": ".resides.inscribed.teaspoon.bullfrog",
+      "status": "verified",
+      "attested": true,
+      "accepted": false,
+      "loose": false,
+      "source": "packet",
+      "checking": false,
+      "x": {
+        "id": "42",
+        "handle": "alice",
+        "name": "Alice"
+      },
+      "root": "2000000000000000000",
+      "tip": "2000000000000000111",
+      "chain": [
+        "2000000000000000111"
+      ],
+      "life": 1,
+      "rift": 0,
+      "fief": "203.0.113.7:31337",
+      "replies": 0,
+      "first": 1796200000,
+      "checked": 1796212000,
+      "due": 1796298400,
+      "strikes": 0,
+      "rival": null,
+      "why": null
+    },
+    {
+      "ship": "~dozryx-tomlyn-fadwer-sigpex--bitmyr-lodnup-harsug-ticdev",
+      "nym": ".candle.orbit.pewter.lantern",
+      "status": "verified",
+      "attested": false,
+      "accepted": false,
+      "loose": false,
+      "source": "manual",
+      "checking": true,
+      "x": {
+        "id": "1700000000000000001",
+        "handle": "bob_builds",
+        "name": "Bob"
+      },
+      "root": "2000000000000000200",
+      "tip": "2000000000000000255",
+      "chain": [
+        "2000000000000000201",
+        "2000000000000000255"
+      ],
+      "life": 2,
+      "rift": 0,
+      "fief": null,
+      "replies": 0,
+      "first": 1796200000,
+      "checked": 1796212000,
+      "due": 1796298400,
+      "strikes": 0,
+      "rival": null,
+      "why": null
+    },
+    {
+      "ship": "~mognus-pilwed-ralsyp-dolnet--tirmex-hobwyn-sampel-wacful",
+      "nym": ".meadow.signal.copper.thistle",
+      "status": "verified",
+      "attested": false,
+      "accepted": false,
+      "loose": true,
+      "source": "manual",
+      "checking": false,
+      "x": {
+        "id": "77",
+        "handle": "carol",
+        "name": "Carol C."
+      },
+      "root": "2000000000000000300",
+      "tip": "2000000000000000301",
+      "chain": [
+        "2000000000000000301"
+      ],
+      "life": 1,
+      "rift": 0,
+      "fief": null,
+      "replies": 3,
+      "first": 1796200000,
+      "checked": 1796212000,
+      "due": 1796298400,
+      "strikes": 0,
+      "rival": null,
+      "why": null
+    },
+    {
+      "ship": "~winfep-dablux-normeg-tidsul--racnyd-fosbel-mipter-lagryn",
+      "nym": ".harbor.velvet.quartz.ember",
+      "status": "stale",
+      "attested": true,
+      "accepted": false,
+      "loose": false,
+      "source": "packet",
+      "checking": false,
+      "x": {
+        "id": "88",
+        "handle": "dave",
+        "name": "Dave"
+      },
+      "root": "2000000000000000400",
+      "tip": "2000000000000000401",
+      "chain": [
+        "2000000000000000401"
+      ],
+      "life": 1,
+      "rift": 0,
+      "fief": null,
+      "replies": 0,
+      "first": 1796200000,
+      "checked": 1796122800,
+      "due": 1796213400,
+      "strikes": 3,
+      "rival": null,
+      "why": "gone"
+    }
+  ],
+  "cold": [
+    {
+      "ship": "~tabred-ropmyl-hadsev-walnux--lissem-pocdyr-figbus-nartep",
+      "why": "author",
+      "tries": 2,
+      "until": 1796213000,
+      "tip": "2000000000000000511"
+    }
+  ],
+  "adds": [
+    {
+      "tip": "2000000000000000255",
+      "at": 1796212780,
+      "state": "pending",
+      "ship": null,
+      "why": null
+    },
+    {
+      "tip": "2000000000000000301",
+      "at": 1796200800,
+      "state": "verified",
+      "ship": "~mognus-pilwed-ralsyp-dolnet--tirmex-hobwyn-sampel-wacful",
+      "why": null
+    },
+    {
+      "tip": "2000000000000000999",
+      "at": 1796199800,
+      "state": "failed",
+      "ship": null,
+      "why": "no-event"
+    }
+  ],
+  "block": []
+}

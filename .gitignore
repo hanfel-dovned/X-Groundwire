@@ -1,0 +1,49 @@
+# build output: the only tree ever committed to a ship (make dist)
+dist-x/
+
+# local tool state, work directories, piers
+.xgw/
+.x-groundwire/
+.work/
+piers/
+pier/
+*.pier/
+archive/
+vere.log
+vere.pid
+gateway.log
+.urb/
+
+# secrets: never commit key material, feeds or access codes
+*.feed
+*.uw
+*.ring
+*.key
+*.phrase
+*.seed
+*.code
+secret/
+secrets/
+boot.feed
+.env
+.env.*
+
+# release downloads
+release/
+dl/
+*.tar.gz
+*.pill
+gw-vere
+comet_miner
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+
+# editor / OS
+.DS_Store
+*.swp
