@@ -69,10 +69,12 @@ def body(pid, author, text, parent=None, cc=0, edited=False, stale=False, handle
 T_SPAWN = X.event_text("spawn", nym, d1)
 T_REKEY = X.event_text("rekey", nym, d2)
 T_BREACH = X.event_text("breach", nym, d3)
+T_SPAWN_1NL = "%spawn\n" + nym + "\n" + d1          # the single-newline layout: still valid (SPEC 3.3)
+assert T_SPAWN == "%spawn\n\n" + nym + "\n\n" + d1 and X.parse_event(T_SPAWN) == X.parse_event(T_SPAWN_1NL) != None
 TOMB = {"__typename": "TweetTombstone", "tombstone": {"text": {"entities": [], "rtl": False,
         "text": "This post was deleted by the post author. Learn more"}}}
 FX = {
-  "root":          body(R, AUTH, "gm Groundwire", cc=1),
+  "root":          body(R, AUTH, "groundwire", cc=1),
   "spawn":         body(E1, AUTH, T_SPAWN, parent=R, cc=0),
   "spawn-replied": body(E1, AUTH, T_SPAWN, parent=R, cc=1),
   "rekey":         body(E2, AUTH, T_REKEY, parent=E1, cc=1),
@@ -141,7 +143,7 @@ def mk(pid, text, parent, author=AUTH, handle="alice", name="Alice", edited=Fals
     return dict(id=pid, author=author, handle=handle, name=name, text=text, parent=parent, edited=edited, replies=replies, until=until, created="c")
 ev = lambda op, data=None, n=None: X.event_text(op, n or nym, data or d1)
 sp = lambda **k: mk(E1, T_SPAWN, R, **k)
-rt = lambda **k: mk(R, "gm Groundwire", None, **dict(dict(replies=1), **k))
+rt = lambda **k: mk(R, "groundwire", None, **dict(dict(replies=1), **k))
 def chain(n):                                   # n events with ids R+n .. R+1, then the root
     return [mk(R + i, ("%spawn" if i == 1 else "%rekey") + " " + nym + " " + d1, R + i - 1) for i in range(n, 0, -1)] + [rt()]
 cN = lambda n: (who, X.make_pass(ugn, cryp[0], dat, R + n))
@@ -172,7 +174,7 @@ scen("claim-parent-below-root", c1, [mk(E1, T_SPAWN, R - 1)])
 scen("claim-root-id", c1, [mk(E1, T_SPAWN, R + 5), mk(R + 5, "groundwire", None)])
 scen("root-not-last", None, [rt(), sp()], note="W5: a parentless post that is not the last in hand is %link")
 scen("root-twice", None, [sp(), rt(), rt()])
-scen("claim-tip-is-root", (who, X.make_pass(ugn, cryp[0], dat, R + 1)), [mk(R + 1, "gm Groundwire", None)])
+scen("claim-tip-is-root", (who, X.make_pass(ugn, cryp[0], dat, R + 1)), [mk(R + 1, "groundwire", None)])
 scen("root-edited", None, [sp(), rt(edited=True)])
 scen("root-text-2049", None, [sp(), mk(R, "groundwire" + "x" * 2039, None)])
 scen("root-text-emptied-by-fetch", None, [sp(), mk(R, "", None)], note="what a root over 2,048 bytes looks like after the fetch layer")
@@ -190,6 +192,15 @@ scen("fief-0", None, [mk(E1, ev("spawn", X.en_data(ugn, cryp[0], (0x00000001, 1)
 scen("fief-10-ok", None, [mk(E1, ev("spawn", X.en_data(ugn, cryp[0], (0x0a000001, 65535))), R), rt()])
 scen("fief-bad-on-earlier-event-ignored", None, [mk(E2, ev("rekey"), E1), mk(E1, ev("spawn", X.en_data(ugn, cryp[0], (0x7f000001, 0))), R), rt()],
      note="fief sanity is checked on the tip only")
+# --- root rule (SPEC 3.1): the root text IS the one word; event layout: blank lines or single newlines
+for nm, t in [("root-capitalised-ok", "Groundwire"), ("root-upper-ok", "GROUNDWIRE"), ("root-padded-ok", " \n\tgroundwire \r\n")]:
+    r = scen(nm, c1, [spawn, P("root", text=t)]); assert r == r1, nm
+for nm, t in [("root-gm-groundwire", "gm groundwire"), ("root-gm-Groundwire", "gm Groundwire"), ("root-groundwire-bang", "groundwire!"),
+              ("root-hashtag", "#groundwire"), ("root-groundwired", "groundwired"), ("root-groundwire-twice", "groundwire groundwire"),
+              ("root-groundwire-then-word", "groundwire\ngm"), ("root-mention-groundwire", "@alice groundwire")]:
+    r = scen(nm, c1, [spawn, P("root", text=t)]); assert r == ("flaw", "root-text"), nm
+r = scen("spawn-single-newline-ok", c1, [P("spawn", text=T_SPAWN_1NL), root], note="the layout older tooling wrote"); assert r == r1
+r = scen("spawn-crlf-blank-lines-ok", c1, [P("spawn", text=T_SPAWN.replace("\n", "\r\n")), root]); assert r == r1
 got = {s["expect"]["value"] for s in SC if s["expect"]["result"] == "flaw"}
 ALLFLAWS = set("count pass dat kelvin name xtr nym event-id author edited link no-event root-text root-id text ugn cry fief order op".split())
 assert got == ALLFLAWS, (ALLFLAWS - got, got - ALLFLAWS)
@@ -320,7 +331,14 @@ IDS = [{"text": t, "expect": (None if X.parse_id(t) is None else str(X.parse_id(
        ["20", "1234567890123456789", "9223372036854775807", "9223372036854775808", "18446744073709551615", "0", "007", "", "12a", "-1", "1.5", " 20", "20 ", "12345678901234567890"]]
 TOK = [{"text": t, "expect": X.tokens(t)} for t in
        ["a b", " a\n\nb\tc\r\n", "@bob a b c", "@bob @carol x", "a @bob", "@waytoolonghandle_x a", "café a", "a​b", "", "@bob"]]
-GW = [{"text": t, "expect": X.has_groundwire(t)} for t in ["groundwire", "GROUNDWIRE!", "#GroundWire", "ground wire", "grоundwire", "https://t.co/abc", "groundwired"]]
+GW_YES = ["groundwire", "Groundwire", "GROUNDWIRE", "gRoUnDwIrE", " groundwire", "groundwire ", "\ngroundwire\n", "\r\n\t Groundwire \t\r\n",
+          "groundwire\n\n\n", " " * 2038 + "groundwire", "groundwire" + "\n" * 2038]
+GW_NO = ["gm groundwire", "gm Groundwire", "groundwire gm", "groundwire!", "GROUNDWIRE!", "#groundwire", "#GroundWire", "groundwired", "groundwir",
+         "ground wire", "ground\nwire", "groundwire groundwire", "groundwire\ngroundwire", "@alice groundwire", "groundwire https://t.co/abc",
+         "https://t.co/abc", "grоundwire", "groundwire\u00a0", "\u00a0groundwire", "groundwire\u200b", "groundwire\x0b", "\x0cgroundwire",
+         "groundwire.", "\"groundwire\"", "", " ", "\n", " " * 2039 + "groundwire", "groundwire" + " " * 2039]
+GW = [{"text": t, "expect": X.has_groundwire(t)} for t in GW_YES + GW_NO]
+assert [e["expect"] for e in GW] == [True] * len(GW_YES) + [False] * len(GW_NO), [e["text"] for e, w in zip(GW, [True] * len(GW_YES) + [False] * len(GW_NO)) if e["expect"] != w]
 O8 = int.from_bytes(bytes.fromhex("c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a"), "little")
 CURVE = [{"name": nm, "ugn": hx(v), "on_curve": X.on_curve(v), "fig": (None if X.fig(v, dat) is None else hx(X.fig(v, dat)))} for nm, v in [
   ("zero (order 4)", 0), ("identity (order 1)", 1), ("not a point", 2), ("not a point 0xaa", 0xaa), ("test ugn", ugn), ("test cry", cryp[0]),
@@ -343,7 +361,7 @@ out = {
     "root_id": str(R), "dat": hx(dat), "sgn_seed": hx(sgn), "ugn": hx(ugn),
     "who": patp(who), "who_hex": hx(who), "nym": nym,
     "life1": {"tip": str(E1), "cry_seed": hx(crys[0]), "cry": hx(cryp[0]), "ring": hx(ring1), "pass": hx(pas1), "pass_bytes": (pas1.bit_length() + 7)//8,
-              "data": d1, "data_with_fief": d1f, "spawn_text": T_SPAWN, "spawn_text_len": len(T_SPAWN),
+              "data": d1, "data_with_fief": d1f, "spawn_text": T_SPAWN, "spawn_text_len": len(T_SPAWN), "spawn_text_single_newline": T_SPAWN_1NL,
               "feed": feed(who, 0, 1, ring1), "feed_life": 1, "feed_rift": 0},
     "life3": {"tip": str(E3), "chain": [str(E1), str(E2), str(E3)], "cry_seed": hx(crys[2]), "cry": hx(cryp[2]), "ring": hx(ring3), "pass": hx(pas3),
               "pass_bytes": (pas3.bit_length() + 7)//8, "rekey_text": T_REKEY, "breach_text": T_BREACH,

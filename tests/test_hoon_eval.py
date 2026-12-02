@@ -24,7 +24,7 @@ class Bundle(unittest.TestCase):
         for line in b.split("\n"):
             self.assertNotRegex(line, r"^/[-+=*] ")
         self.assertIn("english=(list @t)", b)
-        self.assertEqual(len(evalcheck.vector_checks(V)), 270)
+        self.assertEqual(len(evalcheck.vector_checks(V)), 317)
 
     def test_literals(self):
         self.assertEqual(evalcheck.ux("0x518de38"), "0x518.de38")
@@ -39,7 +39,7 @@ class HoonVectors(unittest.TestCase):
     def test_every_vector_under_eval(self):
         total, failed, tail = evalcheck.run_vectors(EVAL)
         self.assertEqual(failed, [], tail)
-        self.assertEqual(total, 270)
+        self.assertEqual(total, 317)
 
     def test_check_chain_agrees_and_has_teeth(self):
         by = {s["name"]: s for s in V["walk"]}

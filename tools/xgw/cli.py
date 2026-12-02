@@ -27,7 +27,7 @@ FLAWS = {
     "edited": "a post of the thread was edited; an edited post never verifies",
     "link": "the post is not a direct reply to the previous post of the thread",
     "no-event": "that URL is the root post itself, not the reply",
-    "root-text": "the root post's text does not contain `groundwire`",
+    "root-text": "the root post's text must be exactly the word `groundwire`",
     "root-id": "the reply is not under the root post this identity was mined for",
     "text": "the reply's text is not exactly the text xgw gave (X changed it, or it was retyped)",
     "nym": "the name line of the reply is not this identity's",
@@ -324,15 +324,14 @@ def cmd_begin(args):
                            next_step="check the URL; if it is right, X's endpoint may have changed")
         if val["parent"] is not None:
             raise XgwError("that post is a reply; the root must be a new top-level post", 1,
-                           next_step="ask the human to post `groundwire` as a new post and give its URL")
+                           next_step="ask the human to post the single word `groundwire` as a new post and give its URL")
         if val["edited"]:
             raise XgwError("that post was edited; an edited post never verifies", 1,
                            next_step="ask the human for a new, unedited root post")
         if not codec.has_groundwire(val["text"]):
-            raise XgwError("the root post's text does not contain the word `groundwire`", 1,
-                           next_step="ask the human to post `groundwire` as a new post and give its URL")
-        if "@" in val["text"]:
-            say("warning: the root post mentions an account; that is allowed but not needed")
+            raise XgwError("the root post's text must be exactly the word `groundwire`", 1,
+                           next_step="ask the human to post the single word `groundwire` (nothing else) as a new "
+                                     "post and give its URL")
         idn.s.update(author_id=str(val["author"]), screen_name=val["handle"])
         idn.save()
         # ---- mine

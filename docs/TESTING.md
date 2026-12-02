@@ -603,7 +603,56 @@ $ shiptest show =/(s .^([wex=boat:gall sup=bitt:gall] %gx /(scot %p our)/x/(scot
   commit. Not reachable in the normal flow (the first commit always differs from the `%base` copy).
 - `xgw hi`, `xgw breach`, `xgw setup` (the download was done with `gh`, the checksum compared by hand), Linux.
 
-## 7. Run it again
+## 7. Re-run after the root-word rule and the blank-line layout (same day, same fake ship)
+
+SPEC 3.1 changed (the root text must BE the word `groundwire`, not contain it) and tooling now emits the event text
+with one blank line between its three lines (SPEC 3.3; the verifier is unchanged there). Vectors, fixtures and the
+three generated Hoon test files were regenerated (`tools/gen/README.md`). The numbers in sections 1 to 5 are those
+of the earlier run; mutation 2 of section 3 names a source line that no longer exists. This run:
+
+```
+$ make test
+Ran 141 tests in 74.664s
+OK (skipped=1)
+evalcheck: [total=317 failed=<||>]
+$ make dist && shiptest commit
+committed 53 files from ./dist-x: %x revision 20 -> 21
+$ shiptest test
+  /tests/app/x                   17 OK   0 FAILED   0 CRASHED
+  /tests/kernel                   9 OK   0 FAILED   0 CRASHED
+  /tests/lib/x-codec             26 OK   0 FAILED   0 CRASHED
+  /tests/lib/x-core              33 OK   0 FAILED   0 CRASHED
+  /tests/lib/x-json              10 OK   0 FAILED   0 CRASHED
+  /tests/lib/x-post              25 OK   0 FAILED   0 CRASHED
+  /tests/lib/x-verify            12 OK   0 FAILED   0 CRASHED
+7 files built, 132 arms run: 132 OK, 0 FAILED, 0 CRASHED, 0 files did not build; thread ok=y
+```
+(Revision 19 -> 20 was a first commit whose generated `tests/lib/x-post.hoon` did not build: a cord escape
+written as a NUL byte by the generator. The tally said so: `1 files did not build; thread ok=n`. Fixed in the
+generator, regenerated, committed as 21.)
+
+Teeth for the root rule, on a COPY of `dist-x/` (revision 21 -> 22), then the real tree again (22 -> 23, 132 OK):
+
+```
+=== lib/x-post.hoon: '=("groundwire" (cass (flop (strip (flop (strip (trip txt)))))))' -> '?=(^ (find "groundwire" (cass (trip txt))))'   (the old "contains" rule)
+    FAILED        /tests/lib/x-verify/test-walk
+    FAILED        /tests/lib/x-post/test-teeth-has-groundwire
+    FAILED        /tests/lib/x-post/test-root-is-the-one-word
+    FAILED        /tests/lib/x-post/test-has-groundwire
+    7 files built, 132 arms run: 128 OK, 4 FAILED, 0 CRASHED, 0 files did not build; thread ok=n
+```
+
+Both layouts: `test-event-layouts` (Hoon) and `test_both_layouts_are_the_same_event`,
+`test_the_single_newline_layout_still_verifies` (Python) prove that `<op> LF <nym> LF <data>` and
+`<op> LF LF <nym> LF LF <data>` parse to the same event; walk scenarios `spawn-single-newline-ok` and
+`spawn-crlf-blank-lines-ok` give the proof of `life1-claim-ok` in both implementations.
+
+The real X endpoint, read-only (two GETs through `xapi.fetch`, no state touched): the thread with root
+`2128253693925679200` and `%spawn` reply `2128254102027239658` verifies under the new Python verifier
+(`verify_chain`, no claim, strict off): the root text is exactly `groundwire`; the reply is in the
+single-newline layout (193 characters). Its tip has one reply, so strict mode answers `unsettled`, as before.
+
+## 8. Run it again
 
 ```
 make dist && make test                                   # no ship needed

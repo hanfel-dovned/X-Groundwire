@@ -72,9 +72,12 @@ up to 12 lowercase words joined by dots). The verifier only ever ENCODES a @p an
 
 ### 3.1 Root post
 The post whose id is in `dat`. It MUST be a top-level post (no `in_reply_to_status_id_str`), never edited (5.3), and
-its own `text` MUST contain `groundwire`: lowercase the bytes `A`-`Z`, then byte-substring search. Only `text` counts
-(never a quoted post, a card or `entities`). Text over 2,048 bytes does not match (the fetch layer hands such a
-text on as the empty string, 5.2).
+its own `text` MUST BE the single word `groundwire`: remove every leading and every trailing SP (0x20), LF (0x0a),
+CR (0x0d) and TAB (0x09) byte (the whitespace set of 3.3), lowercase the bytes `A`-`Z`, and the result MUST equal the
+ten bytes `groundwire`. So `Groundwire` (a phone's auto-capital) and a stray trailing newline pass; `gm groundwire`,
+`groundwire!`, `#groundwire`, `groundwired` and any text with a second word, a link or a mention fail. Only `text`
+counts (never a quoted post, a card or `entities`). Text over 2,048 bytes (measured before stripping) does not match
+(the fetch layer hands such a text on as the empty string, 5.2).
 
 ### 3.2 Event posts
 Event `i` (`i >= 1`) is a post by the SAME numeric author (`user.id_str` of each post as fetched by its own id) whose
@@ -99,8 +102,11 @@ Tokenization of `text` (exact):
 - No HTML unescaping, no use of `entities`, no t.co restoration. An `&`, a link or attached media adds or changes a
   token and makes the post invalid.
 
-Tooling writes `<op> LF <nym> LF <data>` with no trailing newline (193 characters for the test identity; the longest
-possible is 7 + 1 + 156 + 1 + 96 = 261 for `%breach`).
+Tooling writes, and users are told to post, the three tokens on three lines with ONE BLANK LINE between them:
+`<op> LF LF <nym> LF LF <data>`, no trailing newline (195 characters for the test identity; the longest possible is
+7 + 2 + 156 + 2 + 96 = 263 for `%breach`, within X's 280). The layout is a recommendation, not a rule: step 2 splits
+on whitespace RUNS, so `<op> LF <nym> LF <data>` (what earlier tooling wrote), CRLF line ends and single spaces all
+give the same three tokens and the same event.
 
 `life` = number of events. `rift` = number of `%breach` events. `cry` and fief are those of the LAST event: every
 event restates the full current state, and an event without a fief removes it.
@@ -264,7 +270,7 @@ id to fetch (the last post's parent), or a proof. Checks, in this order, for eac
 | W4 | `i > 0`: the previous post's parent id is `q.id` | `%link` |
 | — | **if `q` has no parent, it is the root:** | |
 | W5 | it is the last post in hand; then `i >= 1` | `%link`, else `%no-event` |
-| W6 | root text contains `groundwire` (3.1) | `%root-text` |
+| W6 | root text is exactly the word `groundwire` (3.1) | `%root-text` |
 | W7 | claim: `q.id` equals the root id in `dat` | `%root-id` |
 | — | **otherwise `q` is an event:** | |
 | W8 | at most 32 events | `%count` |

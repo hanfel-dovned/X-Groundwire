@@ -72,7 +72,7 @@ class World:
         return "http://127.0.0.1:%d" % self.srv.server_address[1]
 
     def mined(self):
-        root = mock.post(self.x, 42, "alice", "gm groundwire")
+        root = mock.post(self.x, 42, "alice", "groundwire")
         code, res, _ = self.h.run("begin", "--root-url", url("alice", root), "--mock-x", self.x)
         assert code == 3, res
         return root, res
@@ -101,7 +101,7 @@ class World:
     def peer_thread(self, replies=0):
         """Identity B's thread, written straight into the mock X."""
         _, _, nym, ugn, cry = test_identity(ROOT_B)
-        root = mock.post(self.x, 43, "bob", "hello Groundwire")
+        root = mock.post(self.x, 43, "bob", "Groundwire")
         assert root == ROOT_B, root
         tip = mock.post(self.x, 43, "bob", codec.event_text("spawn", nym, codec.en_data(ugn, cry)), reply_to=root)
         if replies:
@@ -320,13 +320,15 @@ class Begin(Case):
         self.assertIn("reply to your root post", res["human_action"])
         self.assertIn("finalize", res["next_step"])
         text = res["text"]
-        self.assertEqual(text, "%spawn\n" + nym + "\n" + codec.en_data(ugn, cry))
+        self.assertEqual(text, "%spawn\n\n" + nym + "\n\n" + codec.en_data(ugn, cry))   # one blank line between
+        self.assertEqual(text.split("\n"), ["%spawn", "", nym, "", codec.en_data(ugn, cry)])
         self.assertLessEqual(len(text), 280)
         self.assertEqual(codec.parse_event(text), dict(op="spawn", nym=nym, ugn=ugn, cry=cry, fief=None))
         d = self.h.id_dir(root)
         self.assertEqual(slurp(res["text_file"], True), text.encode())        # LF, no trailing newline
         self.assertEqual(res["text_file"], os.path.join(d, "post-spawn.txt"))
-        self.assertTrue(res["intent_url"].startswith("https://x.com/intent/post?in_reply_to=%d&text=%%25spawn%%0A" % root))
+        self.assertTrue(res["intent_url"].startswith("https://x.com/intent/post?in_reply_to=%d&text=%%25spawn%%0A%%0A."
+                                                    % root))
         st = json.loads(slurp(os.path.join(d, "state.json")))
         self.assertEqual((st["stage"], st["mock"], st["root_id"], st["author_id"], st["screen_name"], st["life"]),
                          ("mined", True, str(root), "42", "alice", 0))
@@ -376,12 +378,17 @@ class Begin(Case):
         self.assertEqual(code, 3)
         ev = codec.parse_event(res["text"])
         self.assertEqual(ev["fief"], (0xcb007107, 31337))
-        self.assertEqual(len(res["text"].split("\n")[2]), 96)
+        self.assertEqual(len(res["text"].split("\n\n")[2]), 96)
+        self.assertLessEqual(len(res["text"]), 280)
         self.assertEqual(self.idn().get("fief"), {"ip": "203.0.113.7", "port": 31337})
 
     def test_root_preflight(self):
         reply_to = mock.post(self.w.x, 42, "alice", "groundwire")
-        cases = [(mock.post(self.w.x, 42, "alice", "no magic word"), 1, "groundwire"),
+        cases = [(mock.post(self.w.x, 42, "alice", "no magic word"), 1, "exactly the word `groundwire`"),
+                 (mock.post(self.w.x, 42, "alice", "gm groundwire"), 1, "exactly the word `groundwire`"),
+                 (mock.post(self.w.x, 42, "alice", "groundwire!"), 1, "exactly the word `groundwire`"),
+                 (mock.post(self.w.x, 42, "alice", "#groundwire"), 1, "exactly the word `groundwire`"),
+                 (mock.post(self.w.x, 42, "alice", "groundwired"), 1, "exactly the word `groundwire`"),
                  (mock.post(self.w.x, 42, "alice", "groundwire reply", reply_to=reply_to), 1, "reply")]
         edited = mock.post(self.w.x, 42, "alice", "groundwire")
         mock.edit(self.w.x, edited)
@@ -395,6 +402,11 @@ class Begin(Case):
             self.assertEqual(code, want, word)
             self.assertIn(word, res["error"])
             self.assertFalse(os.path.exists(os.path.join(self.h.id_dir(pid), "secret", "ring.uw")))
+
+    def test_a_capitalised_or_padded_root_is_accepted(self):
+        root = mock.post(self.w.x, 42, "alice", " Groundwire\n")              # a phone's auto-capital, a stray newline
+        code, res, _ = self.h.run("begin", "--root-url", url("alice", root), "--mock-x", self.w.x)
+        self.assertEqual((code, res["stage"]), (3, "mined"), res)
 
     def test_mining_not_finished_is_exit_4(self):
         root = mock.post(self.w.x, 42, "alice", "groundwire")
@@ -466,6 +478,16 @@ class Finalize(Case):
         self.assertEqual(self.h.run("finalize", "--spawn-url", url("alice", reply + 5))[0], 1)
         self.assert_no_secret(extra=[feed])
 
+    def test_the_single_newline_layout_still_verifies(self):
+        """What tooling wrote before the blank-line layout: the verifier takes both (SPEC 3.3)."""
+        root, res = self.w.mined()
+        old = res["text"].replace("\n\n", "\n")
+        self.assertEqual(old.count("\n"), 2)
+        self.assertEqual(codec.parse_event(old), codec.parse_event(res["text"]))
+        reply = mock.post(self.w.x, 42, "alice", old, reply_to=root)
+        code, res2, _ = self.h.run("finalize", "--spawn-url", url("alice", reply))
+        self.assertEqual((code, res2["tip"], res2["life"]), (0, str(reply), 1), res2)
+
     def test_a_replied_tip_is_refused_and_there_is_no_flag_around_it(self):
         root, res = self.w.mined()
         reply = mock.post(self.w.x, 42, "alice", res["text"], reply_to=root)
@@ -494,7 +516,7 @@ class Finalize(Case):
         ed = mock.post(self.w.x, 42, "alice", text, reply_to=root)
         mock.edit(self.w.x, ed)
         cases.append((ed, "edited"))
-        other = mock.post(self.w.x, 42, "alice", "groundwire again")
+        other = mock.post(self.w.x, 42, "alice", "Groundwire")
         cases.append((mock.post(self.w.x, 42, "alice", text, reply_to=other), "root-id"))
         for pid, flaw in cases:
             code, res2, _ = self.h.run("finalize", "--spawn-url", url("alice", pid))
@@ -847,7 +869,7 @@ class MockCommands(Case):
     def test_mock_commands(self):
         d = self.w.x
         code, res, out = self.h.run("mock", "post", "--dir", d, "--author-id", 42, "--handle", "alice",
-                                    "--text", "gm groundwire")
+                                    "--text", "groundwire")
         self.assertEqual((code, res["id"], res["url"]), (0, str(ROOT_A), url("alice", ROOT_A)))
         tf = os.path.join(self.h.dir, "t.txt")
         with open(tf, "w") as fh:

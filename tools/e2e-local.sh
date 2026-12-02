@@ -50,7 +50,7 @@ MOCK_PID=$!
 
 # mint <handle> <author id> <udp port>: root post, begin, spawn reply, finalize, boot, wait, install-desk
 mint() {
-  out="$(run "0" mock post --dir "$X" --author-id "$2" --handle "$1" --text "hello groundwire from $1")"
+  out="$(run "0" mock post --dir "$X" --author-id "$2" --handle "$1" --text "groundwire")"
   root="$(field "$(result "$out")" id)"
   out="$(run "3" begin --root-url "https://x.com/$1/status/$root" --mock-x "$X" --fief "127.0.0.1:$3" --publish-ip-ok --wait 110)"
   text_file="$(field "$(result "$out")" text_file)"

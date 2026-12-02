@@ -164,8 +164,11 @@ def parse_event(text):
     if dd is None: return None
     return dict(op=OPS[tok[0]], nym=tok[1], ugn=dd[0], cry=dd[1], fief=dd[2])
 def has_groundwire(text):
+    """SPEC 3.1: the root text IS the one word `groundwire` (surrounding SP/LF/CR/TAB stripped, A-Z lowercased)."""
     b = text.encode("utf-8")
     if len(b) > MAX_TEXT: return False
-    return b"groundwire" in bytes((c + 32 if 0x41 <= c <= 0x5a else c) for c in b)
-def event_text(op, nym, data): return "%" + op + "\n" + nym + "\n" + data
+    return bytes((c + 32 if 0x41 <= c <= 0x5a else c) for c in b.strip(b" \n\r\t")) == b"groundwire"
+def event_text(op, nym, data):
+    """What tooling emits: one blank line between the three lines, no trailing newline (SPEC 3.3)."""
+    return "%" + op + "\n\n" + nym + "\n\n" + data
 

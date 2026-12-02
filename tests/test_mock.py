@@ -42,7 +42,7 @@ class MockServer(unittest.TestCase):
                 return e.code, e.headers.get("Content-Type"), e.read()
 
     def test_post_is_200_json(self):
-        root = mock.post(self.d, 42, "alice", "gm Groundwire")
+        root = mock.post(self.d, 42, "alice", "groundwire")
         self.assertEqual(root, 2000000000000000000)
         status, ctype, body = self.get("/tweet-result?id=%d&token=a" % root)
         self.assertEqual((status, ctype), (200, "application/json"))
@@ -56,7 +56,7 @@ class MockServer(unittest.TestCase):
         self.assertEqual(self.get("/other")[0], 404)
 
     def test_no_user_agent_is_400(self):
-        root = mock.post(self.d, 42, "alice", "gm Groundwire")
+        root = mock.post(self.d, 42, "alice", "groundwire")
         self.assertEqual(self.get("/tweet-result?id=%d&token=a" % root, ua=None)[0], 400)
 
     def test_canary_is_always_served(self):
@@ -67,11 +67,11 @@ class MockServer(unittest.TestCase):
         self.assertEqual(xapi.fetch(20, base=self.base)[0], "post")
 
     def test_xapi_fetch_over_http(self):
-        root = mock.post(self.d, 42, "alice", "gm Groundwire", now_ms=1796036723000)
+        root = mock.post(self.d, 42, "alice", "groundwire", now_ms=1796036723000)
         kind, val = xapi.fetch(root, base=self.base)
         self.assertEqual(kind, "post")
         self.assertEqual((val["id"], val["author"], val["handle"], val["name"], val["text"], val["parent"],
-                          val["edited"], val["replies"]), (root, 42, "alice", "Alice", "gm Groundwire", None, False, 0))
+                          val["edited"], val["replies"]), (root, 42, "alice", "Alice", "groundwire", None, False, 0))
         self.assertEqual(xapi.fetch(root + 1, base=self.base), ("gone", "not-found"))
         mock.tombstone(self.d, root)
         self.assertEqual(xapi.fetch(root, base=self.base), ("gone", "tombstone"))
@@ -88,7 +88,7 @@ class MockPosts(unittest.TestCase):
         return xapi.fetch(pid, mock_dir=self.d)
 
     def test_post_shape_matches_the_fixtures(self):
-        root = mock.post(self.d, 42, "alice", "gm Groundwire")
+        root = mock.post(self.d, 42, "alice", "groundwire")
         reply = mock.post(self.d, 42, "alice", V["identity"]["life1"]["spawn_text"], reply_to=root)
         self.assertEqual((root, reply), (2000000000000000000, 2000000000000000111))
         got_root = json.loads(slurp(os.path.join(self.d, "%d.json" % root)))

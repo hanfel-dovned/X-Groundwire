@@ -1,4 +1,4 @@
-"""verify.py: all 71 walk scenarios of vectors.json, and the tooling's V8 helpers (settled, verify_chain)."""
+"""verify.py: all 84 walk scenarios of vectors.json, and the tooling's V8 helpers (settled, verify_chain)."""
 import json
 import os
 import unittest
@@ -24,7 +24,7 @@ def claim(c):
 
 class Walk(unittest.TestCase):
     def test_all_scenarios(self):
-        self.assertEqual(len(V["walk"]), 71)
+        self.assertEqual(len(V["walk"]), 84)
         seen = set()
         for s in V["walk"]:
             with self.subTest(name=s["name"]):

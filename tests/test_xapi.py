@@ -122,6 +122,7 @@ class Urls(unittest.TestCase):
         self.assertEqual((u.scheme, u.netloc, u.path), ("https", "x.com", "/intent/post"))
         q = parse_qs(u.query)
         self.assertEqual(q, {"in_reply_to": ["2000000000000000000"], "text": [text]})
+        self.assertIn("%25spawn%0A%0A.", u.query)                        # the blank line survives
         self.assertIn("%0A", u.query)                                    # newlines survive, never '+'
         self.assertNotIn("+", u.query)
         self.assertNotIn("in_reply_to", xapi.intent_url("groundwire"))

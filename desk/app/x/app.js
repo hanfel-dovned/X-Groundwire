@@ -113,7 +113,7 @@
     'in-flight': 'already being checked', 'cold': 'refused recently', 'old': 'older than the key already known',
     'known': 'already known', 'queue-full': 'queue full; try again shortly',
     'author': 'a post is by a different X account', 'link': 'the posts do not form one thread',
-    'root-text': 'the root post is not a Groundwire root', 'no-event': 'the post is not a key event',
+    'root-text': 'the root post\'s text must be exactly the word groundwire', 'no-event': 'the post is not a key event',
     'nym': 'the name in the post does not match the comet'
   };
   function why(tag) {

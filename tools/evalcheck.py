@@ -180,6 +180,9 @@ def vector_checks(V):
     t("id-nym", "=(`%s (nym-of %s))" % (cord(I["nym"]), I["who"]))
     t("id-spawn-text", "=(%s (event-text %%spawn %s %s))"
       % (cord(I["life1"]["spawn_text"]), cord(I["nym"]), cord(I["life1"]["data"])))
+    t("id-spawn-text-single-newline", "&(?=(^ (parse-event %s)) =((parse-event %s) (parse-event %s)))"
+      % (cord(I["life1"]["spawn_text_single_newline"]), cord(I["life1"]["spawn_text_single_newline"]),
+         cord(I["life1"]["spawn_text"])))
     for s in V["walk"]:
         cla = "~" if s["claim"] is None else "[~ %s %s]" % (s["claim"]["who"], ux(s["claim"]["pass"]))
         pl = "~[%s]" % " ".join(post(q) for q in s["posts_tip_first"]) if s["posts_tip_first"] else "~"

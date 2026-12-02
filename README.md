@@ -5,7 +5,7 @@
 A Groundwire comet normally proves who it is with a Bitcoin inscription. An %x comet proves it with two posts on an
 X account instead:
 
-1. a **root** post that contains the word `groundwire`. Its id is mined into the comet's name;
+1. a **root** post whose whole text is the one word `groundwire`. Its id is mined into the comet's name;
 2. a **`%spawn` reply** to it, by the same account, that states the comet's keys. Later replies in the same chain
    (`%rekey`, `%breach`) change the encryption key.
 
@@ -42,9 +42,9 @@ If you use a coding agent, point it at [`AGENTS.md`](AGENTS.md): it is the exact
 ./xgw doctor                      # check the machine
 ./xgw setup                       # download the pinned Groundwire release, check its sha256
 
-# 1. Post a normal top-level post on X that contains the word "groundwire". Copy its link.
+# 1. Post a normal top-level post on X that says exactly "groundwire" and nothing else. Copy its link.
 ./xgw begin --root-url 'https://x.com/you/status/…'
-#    prints the exact three-line text of your %spawn reply (and a link that pre-fills it)
+#    prints the exact text of your %spawn reply: three lines separated by blank lines (and a link that pre-fills it)
 
 # 2. Reply to YOUR OWN root post with exactly that text. Nothing else in the reply. Copy the reply's link.
 ./xgw finalize --spawn-url 'https://x.com/you/status/…'
@@ -69,7 +69,8 @@ Every command ends with one machine-readable line, `XGW-RESULT {...}`. Exit code
 
 Rules for the two posts:
 
-- The root must be a top-level post, never edited, containing `groundwire` (any case).
+- The root must be a top-level post, never edited, whose text is exactly the word `groundwire` (any case; nothing
+  else in the post: no other word, hashtag, punctuation, link or image).
 - The `%spawn` reply must be exactly the text the tool printed: no extra words, emoji, links or media.
   Never edit it. Restrict who can reply to it if you can.
 - **Never delete the root post** unless you mean to kill the identity. That is the kill switch.
@@ -126,7 +127,7 @@ Stated plainly. Section 14 of the spec has the full list.
 10. **Kernel issues outside %x** remain (Ames state per junk name, and others listed in the spec, 14.9).
     Suspending the `%x` desk makes Jael snub every ship %x vouched for.
 11. **What has been run, and what has not** (spec 14.10; `docs/TESTING.md` has the commands and outputs). On a
-    fake ship booted from the release pill: the desk builds, 129 Hoon test arms pass, Jael registers the agent,
+    fake ship booted from the release pill: the desk builds, 132 Hoon test arms pass, Jael registers the agent,
     Jael's watch and pokes carry `sap.bowl == /jael`, a verdict / stale notice reaches Jael, `+on-load`
     re-registers and its crash rule holds, the web surface answers as specified, `%gw-btc` coexists. **Not run:**
     anything on a real comet (first boot with the loopback gateway stub, the own-ship chain, two comets talking

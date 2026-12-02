@@ -30,7 +30,7 @@
 ++  rot
   |=  [id=@ud aut=@ud]
   ^-  post
-  [id aut 'alice' 'Alice' 'gm Groundwire' ~ | 1 0 '']
+  [id aut 'alice' 'Alice' 'groundwire' ~ | 1 0 '']
 ++  evt
   |=  [id=@ud par=@ud aut=@ud o=op n=@ c=@ fef=(unit [@if @ud]) rep=@ud]
   ^-  post

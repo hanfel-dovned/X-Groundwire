@@ -189,13 +189,28 @@
   ?.  (is-nym i.t.u.tok)  ~
   ?~  d=(de-data i.t.t.u.tok)  ~
   `[u.o i.t.u.tok u.d]
+::  what tooling emits: one blank line between the three lines, no trailing
+::  newline.  +parse-event splits on whitespace runs, so the single-newline
+::  form parses to the same event.
+::
 ++  event-text
   |=  [=op nym=@t dat=@t]
   ^-  @t
-  (rap 3 ~['%' op 10 nym 10 dat])
+  (rap 3 ~['%' op 10 10 nym 10 10 dat])
+::  SPEC 3.1: the root text IS the one word `groundwire`: strip leading and
+::  trailing SP, LF, CR, TAB (the tokenizer's whitespace set), then compare
+::  with A-Z lowercased.  (The name is historical: it no longer means
+::  "contains".)
+::
 ++  has-groundwire
   |=  txt=@t
   ^-  ?
   ?:  (gth (met 3 txt) max-text)  |
-  ?=(^ (find "groundwire" (cass (trip txt))))
+  =/  strip
+    |=  a=tape
+    ^-  tape
+    ?~  a  ~
+    ?:  |(=(i.a 32) =(i.a 10) =(i.a 13) =(i.a 9))  $(a t.a)
+    a
+  =("groundwire" (cass (flop (strip (flop (strip (trip txt)))))))
 --

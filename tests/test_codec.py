@@ -104,17 +104,33 @@ class Text(unittest.TestCase):
                 self.assertEqual(codec.tokens(e["text"]), e["expect"])
 
     def test_has_groundwire(self):
-        self.assertEqual(len(V["has_groundwire"]), 7)
+        self.assertEqual(len(V["has_groundwire"]), 40)
+        self.assertEqual(sum(e["expect"] for e in V["has_groundwire"]), 11)
         for e in V["has_groundwire"]:
             with self.subTest(text=e["text"][:40]):
                 self.assertEqual(codec.has_groundwire(e["text"]), e["expect"])
+
+    def test_the_root_text_is_the_one_word(self):
+        """SPEC 3.1: strip SP/LF/CR/TAB at both ends, then equal `groundwire` with A-Z lowercased."""
+        for t in ("groundwire", "Groundwire", "GROUNDWIRE", " groundwire", "groundwire\n", "\r\n\tgroundwire \n",
+                  " " * 2038 + "groundwire"):
+            with self.subTest(yes=t[:40]):
+                self.assertTrue(codec.has_groundwire(t))
+        for t in ("gm groundwire", "gm Groundwire", "groundwire!", "#groundwire", "groundwired", "groundwire gm",
+                  "ground wire", "groundwire groundwire", "groundwire\x0b", "groundwire\u00a0", "", " ",
+                  " " * 2039 + "groundwire", "groundwire" + "\n" * 2039):
+            with self.subTest(no=t[:40]):
+                self.assertFalse(codec.has_groundwire(t))
+        self.assertEqual(V["fixtures"]["root"]["text"], "groundwire")
+        self.assertEqual(V["fixtures"]["root"]["display_text_range"], [0, 10])
 
     def test_event_text_round_trip(self):
         l1, l3 = I["life1"], I["life3"]
         text = codec.event_text("spawn", I["nym"], l1["data"])
         self.assertEqual(text, l1["spawn_text"])
-        self.assertEqual(len(text), 193)
-        self.assertEqual(int(l1["spawn_text_len"]), 193)
+        self.assertEqual(text, "%spawn\n\n" + I["nym"] + "\n\n" + l1["data"])       # one blank line between
+        self.assertEqual(len(text), 195)
+        self.assertEqual(int(l1["spawn_text_len"]), 195)
         ev = codec.parse_event(text)
         self.assertEqual(ev, dict(op="spawn", nym=I["nym"], ugn=hx(I["ugn"]), cry=hx(l1["cry"]), fief=None))
         self.assertEqual(codec.parse_event(l3["rekey_text"])["op"], "rekey")
@@ -122,6 +138,33 @@ class Text(unittest.TestCase):
         self.assertEqual((br["op"], br["cry"], br["fief"]), ("breach", hx(l3["cry"]), (0xcb007107, 31337)))
         self.assertIsNone(codec.parse_event(text + " extra"))
         self.assertIsNone(codec.parse_event(text.replace("%spawn", "%Spawn")))
+
+    def test_both_layouts_are_the_same_event(self):
+        """Tooling emits blank lines; the single-newline layout (and any whitespace run) parses to the same event."""
+        l1, l3 = I["life1"], I["life3"]
+        single = l1["spawn_text_single_newline"]
+        self.assertEqual(single, "%spawn\n" + I["nym"] + "\n" + l1["data"])
+        self.assertNotEqual(single, l1["spawn_text"])
+        want = dict(op="spawn", nym=I["nym"], ugn=hx(I["ugn"]), cry=hx(l1["cry"]), fief=None)
+        for t in (l1["spawn_text"], single, single.replace("\n", "\r\n\r\n"), single.replace("\n", " "),
+                  single.replace("\n", "\n\n\n") + "\n"):
+            with self.subTest(text=t[:20]):
+                self.assertEqual(codec.parse_event(t), want)
+                self.assertEqual(codec.tokens(t), ["%spawn", I["nym"], l1["data"]])
+        for k in ("rekey_text", "breach_text"):
+            self.assertEqual(l3[k].count("\n\n"), 2)
+            self.assertEqual(codec.parse_event(l3[k].replace("\n\n", "\n")), codec.parse_event(l3[k]))
+        by = {s["name"]: s["expect"] for s in V["walk"]}
+        self.assertEqual(by["spawn-single-newline-ok"], by["life1-claim-ok"])
+        self.assertEqual(by["spawn-crlf-blank-lines-ok"], by["life1-claim-ok"])
+
+    def test_the_longest_event_text_fits_a_post(self):
+        """SPEC 3.3: 7 + 2 + 156 + 2 + 96 = 263 <= 280."""
+        nym = "." + "a" * 155
+        data = codec.en_data(hx(I["ugn"]), hx(I["life1"]["cry"]), (0xcb007107, 31337))
+        text = codec.event_text("breach", nym, data)
+        self.assertEqual((len(nym), len(data), len(text)), (156, 96, 263))
+        self.assertEqual(codec.parse_event(text)["op"], "breach")
 
 
 class Curve(unittest.TestCase):
@@ -201,7 +244,7 @@ class Generator(unittest.TestCase):
         r = subprocess.run([sys.executable, os.path.join(REPO, "tools", "gen_vectors.py")], capture_output=True,
                            text=True, timeout=120)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("10 files match (71 walk scenarios, 74 fetch cases)", r.stdout)
+        self.assertIn("10 files match (84 walk scenarios, 74 fetch cases)", r.stdout)
 
 
 if __name__ == "__main__":

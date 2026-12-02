@@ -43,9 +43,9 @@ Parse the `XGW-RESULT` line; do not scrape the other output.
 
 Before step 1, say this in your own words and get a clear yes:
 
-- Two public posts will appear on their X account: one containing the word `groundwire`, and one reply holding
-  three lines of machine text (`%spawn`, a dotted word-name, a long base62 string). Deleting the first post later
-  kills the identity.
+- Two public posts will appear on their X account: one that is just the word `groundwire`, and one reply
+  holding three lines of machine text separated by blank lines (`%spawn`, a dotted word-name, a long base62
+  string). Deleting the first post later kills the identity.
 - The identity is only as strong as that X account and X itself: whoever controls the account can take the comet
   over at peers that add it by URL. A leaked ring can never be repaired, only killed by deleting the root post.
 - Only ships that run %x can verify this comet. It cannot talk to ordinary Groundwire or Urbit ships.
@@ -71,7 +71,8 @@ Ask the human:
 >
 > **groundwire**
 >
-> Any text is fine as long as it contains the word "groundwire". Do not edit the post afterwards.
+> The post must be exactly that one word and nothing else: no other words, no hashtag, no punctuation, no emoji,
+> no link, no image. (A capital G from your phone is fine.) Do not edit the post afterwards.
 
 Wait for the URL (`https://x.com/<handle>/status/<digits>`).
 
@@ -80,7 +81,8 @@ Wait for the URL (`https://x.com/<handle>/status/<digits>`).
     ./xgw begin --root-url '<the URL>'
 
 - Exit 4: X does not serve the post yet. Run the same command again.
-- Exit 1: show `error`. Typical causes: the post is a reply, was edited, or does not contain `groundwire`.
+- Exit 1: show `error`. Typical causes: the post is a reply, was edited, or its text is not exactly the word
+  `groundwire` ("the root post's text must be exactly the word `groundwire`").
   The fix is a new root post, then step 2 again.
 - Exit 3 is the expected result. The result carries `who` (the comet's @p), `nym`, `text`, `text_file`,
   `intent_url`.
@@ -90,8 +92,8 @@ explained what it means. Never add it on your own.
 
 ### 3. The %spawn reply (human)
 
-Show the human the value of `text` EXACTLY, in a code block, byte for byte (three lines, no trailing newline;
-it is also in the file named by `text_file`, which holds no secret). Then say:
+Show the human the value of `text` EXACTLY, in a code block, byte for byte (three lines separated by blank
+lines, no trailing newline; it is also in the file named by `text_file`, which holds no secret). Then say:
 
 > Reply to YOUR OWN root post with exactly this text and nothing else: no extra words, no emoji, no link, no image.
 > You can open this link to get the reply box pre-filled: `<intent_url>`
