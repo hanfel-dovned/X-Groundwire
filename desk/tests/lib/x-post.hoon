@@ -340,19 +340,19 @@
       ==
       :*  'no-conversation-count'  2.000.000.000.000.000.111  200
           [~ 838 '{"__typename":"Tweet","lang":"en","favorite_count":0,"created_at":"2026-11-30T10:05:23.000Z","display_text_range":[0,195],"entities":{},"id_str":"2000000000000000111","text":"%spawn\\n\\n.resides.inscribed.infect.deluxe.deduct.entomb.largesse.beholds.rotates.receipt.transcend.routine\\n\\n2nwZ9af9EjnncZP8EcLbdEEQSZcwBgI1vBVM8Wp71Tg8dApouKSJWl3fsgGIovgojdZ44pzx0qTYuXWrbgJsp7AG","user":{"id_str":"42","name":"Alice","screen_name":"alice","is_blue_verified":false,"profile_image_shape":"Circle","verified":false},"edit_control":{"edit_tweet_ids":["2000000000000000111"],"editable_until_msecs":"1796036723000","edits_remaining":"5","is_edit_eligible":true},"news_action_type":"conversation","isEdited":false,"isStaleEdit":false,"in_reply_to_status_id_str":"2000000000000000000","in_reply_to_user_id_str":"42","in_reply_to_screen_name":"alice"}']
-          [%junk %replies]
+          [%post [2.000.000.000.000.000.111 42 'alice' 'Alice' '%spawn\0a\0a.resides.inscribed.infect.deluxe.deduct.entomb.largesse.beholds.rotates.receipt.transcend.routine\0a\0a2nwZ9af9EjnncZP8EcLbdEEQSZcwBgI1vBVM8Wp71Tg8dApouKSJWl3fsgGIovgojdZ44pzx0qTYuXWrbgJsp7AG' [~ 2.000.000.000.000.000.000] | 0 1.796.036.723.000 '2026-11-30T10:05:23.000Z']]
       ==
       :*  'conversation-count-string'  2.000.000.000.000.000.111  200
           [~ 863 '{"__typename":"Tweet","lang":"en","favorite_count":0,"created_at":"2026-11-30T10:05:23.000Z","display_text_range":[0,195],"entities":{},"id_str":"2000000000000000111","text":"%spawn\\n\\n.resides.inscribed.infect.deluxe.deduct.entomb.largesse.beholds.rotates.receipt.transcend.routine\\n\\n2nwZ9af9EjnncZP8EcLbdEEQSZcwBgI1vBVM8Wp71Tg8dApouKSJWl3fsgGIovgojdZ44pzx0qTYuXWrbgJsp7AG","user":{"id_str":"42","name":"Alice","screen_name":"alice","is_blue_verified":false,"profile_image_shape":"Circle","verified":false},"edit_control":{"edit_tweet_ids":["2000000000000000111"],"editable_until_msecs":"1796036723000","edits_remaining":"5","is_edit_eligible":true},"conversation_count":"0","news_action_type":"conversation","isEdited":false,"isStaleEdit":false,"in_reply_to_status_id_str":"2000000000000000000","in_reply_to_user_id_str":"42","in_reply_to_screen_name":"alice"}']
-          [%junk %replies]
+          [%post [2.000.000.000.000.000.111 42 'alice' 'Alice' '%spawn\0a\0a.resides.inscribed.infect.deluxe.deduct.entomb.largesse.beholds.rotates.receipt.transcend.routine\0a\0a2nwZ9af9EjnncZP8EcLbdEEQSZcwBgI1vBVM8Wp71Tg8dApouKSJWl3fsgGIovgojdZ44pzx0qTYuXWrbgJsp7AG' [~ 2.000.000.000.000.000.000] | 0 1.796.036.723.000 '2026-11-30T10:05:23.000Z']]
       ==
       :*  'conversation-count-float'  2.000.000.000.000.000.111  200
           [~ 863 '{"__typename":"Tweet","lang":"en","favorite_count":0,"created_at":"2026-11-30T10:05:23.000Z","display_text_range":[0,195],"entities":{},"id_str":"2000000000000000111","text":"%spawn\\n\\n.resides.inscribed.infect.deluxe.deduct.entomb.largesse.beholds.rotates.receipt.transcend.routine\\n\\n2nwZ9af9EjnncZP8EcLbdEEQSZcwBgI1vBVM8Wp71Tg8dApouKSJWl3fsgGIovgojdZ44pzx0qTYuXWrbgJsp7AG","user":{"id_str":"42","name":"Alice","screen_name":"alice","is_blue_verified":false,"profile_image_shape":"Circle","verified":false},"edit_control":{"edit_tweet_ids":["2000000000000000111"],"editable_until_msecs":"1796036723000","edits_remaining":"5","is_edit_eligible":true},"conversation_count":0.5,"news_action_type":"conversation","isEdited":false,"isStaleEdit":false,"in_reply_to_status_id_str":"2000000000000000000","in_reply_to_user_id_str":"42","in_reply_to_screen_name":"alice"}']
-          [%junk %replies]
+          [%post [2.000.000.000.000.000.111 42 'alice' 'Alice' '%spawn\0a\0a.resides.inscribed.infect.deluxe.deduct.entomb.largesse.beholds.rotates.receipt.transcend.routine\0a\0a2nwZ9af9EjnncZP8EcLbdEEQSZcwBgI1vBVM8Wp71Tg8dApouKSJWl3fsgGIovgojdZ44pzx0qTYuXWrbgJsp7AG' [~ 2.000.000.000.000.000.000] | 0 1.796.036.723.000 '2026-11-30T10:05:23.000Z']]
       ==
       :*  'conversation-count-negative-zero'  2.000.000.000.000.000.111  200
           [~ 862 '{"__typename":"Tweet","lang":"en","favorite_count":0,"created_at":"2026-11-30T10:05:23.000Z","display_text_range":[0,195],"entities":{},"id_str":"2000000000000000111","text":"%spawn\\n\\n.resides.inscribed.infect.deluxe.deduct.entomb.largesse.beholds.rotates.receipt.transcend.routine\\n\\n2nwZ9af9EjnncZP8EcLbdEEQSZcwBgI1vBVM8Wp71Tg8dApouKSJWl3fsgGIovgojdZ44pzx0qTYuXWrbgJsp7AG","user":{"id_str":"42","name":"Alice","screen_name":"alice","is_blue_verified":false,"profile_image_shape":"Circle","verified":false},"edit_control":{"edit_tweet_ids":["2000000000000000111"],"editable_until_msecs":"1796036723000","edits_remaining":"5","is_edit_eligible":true},"conversation_count":-0,"news_action_type":"conversation","isEdited":false,"isStaleEdit":false,"in_reply_to_status_id_str":"2000000000000000000","in_reply_to_user_id_str":"42","in_reply_to_screen_name":"alice"}']
-          [%junk %replies]
+          [%post [2.000.000.000.000.000.111 42 'alice' 'Alice' '%spawn\0a\0a.resides.inscribed.infect.deluxe.deduct.entomb.largesse.beholds.rotates.receipt.transcend.routine\0a\0a2nwZ9af9EjnncZP8EcLbdEEQSZcwBgI1vBVM8Wp71Tg8dApouKSJWl3fsgGIovgojdZ44pzx0qTYuXWrbgJsp7AG' [~ 2.000.000.000.000.000.000] | 0 1.796.036.723.000 '2026-11-30T10:05:23.000Z']]
       ==
       :*  'edited-is-a-post'  2.000.000.000.000.000.111  200
           [~ 881 '{"__typename":"Tweet","lang":"en","favorite_count":0,"created_at":"2026-11-30T10:05:23.000Z","display_text_range":[0,195],"entities":{},"id_str":"2000000000000000111","text":"%spawn\\n\\n.resides.inscribed.infect.deluxe.deduct.entomb.largesse.beholds.rotates.receipt.transcend.routine\\n\\n2nwZ9af9EjnncZP8EcLbdEEQSZcwBgI1vBVM8Wp71Tg8dApouKSJWl3fsgGIovgojdZ44pzx0qTYuXWrbgJsp7AG","user":{"id_str":"42","name":"Alice","screen_name":"alice","is_blue_verified":false,"profile_image_shape":"Circle","verified":false},"edit_control":{"edit_tweet_ids":["2000000000000000111","2000000000000000112"],"editable_until_msecs":"1796036723000","edits_remaining":"4","is_edit_eligible":true},"conversation_count":0,"news_action_type":"conversation","isEdited":true,"isStaleEdit":true,"in_reply_to_status_id_str":"2000000000000000000","in_reply_to_user_id_str":"42","in_reply_to_screen_name":"alice"}']
@@ -504,7 +504,7 @@
       ==
       :*  'conversation-count-11-digits'  2.000.000.000.000.000.111  200
           [~ 871 '{"__typename":"Tweet","lang":"en","favorite_count":0,"created_at":"2026-11-30T10:05:23.000Z","display_text_range":[0,195],"entities":{},"id_str":"2000000000000000111","text":"%spawn\\n\\n.resides.inscribed.infect.deluxe.deduct.entomb.largesse.beholds.rotates.receipt.transcend.routine\\n\\n2nwZ9af9EjnncZP8EcLbdEEQSZcwBgI1vBVM8Wp71Tg8dApouKSJWl3fsgGIovgojdZ44pzx0qTYuXWrbgJsp7AG","user":{"id_str":"42","name":"Alice","screen_name":"alice","is_blue_verified":false,"profile_image_shape":"Circle","verified":false},"edit_control":{"edit_tweet_ids":["2000000000000000111"],"editable_until_msecs":"1796036723000","edits_remaining":"5","is_edit_eligible":true},"conversation_count":10000000000,"news_action_type":"conversation","isEdited":false,"isStaleEdit":false,"in_reply_to_status_id_str":"2000000000000000000","in_reply_to_user_id_str":"42","in_reply_to_screen_name":"alice"}']
-          [%junk %replies]
+          [%post [2.000.000.000.000.000.111 42 'alice' 'Alice' '%spawn\0a\0a.resides.inscribed.infect.deluxe.deduct.entomb.largesse.beholds.rotates.receipt.transcend.routine\0a\0a2nwZ9af9EjnncZP8EcLbdEEQSZcwBgI1vBVM8Wp71Tg8dApouKSJWl3fsgGIovgojdZ44pzx0qTYuXWrbgJsp7AG' [~ 2.000.000.000.000.000.000] | 0 1.796.036.723.000 '2026-11-30T10:05:23.000Z']]
       ==
       :*  'duplicate-key-last-wins'  2.000.000.000.000.000.111  200
           [~ 884 '{"__typename":"Tweet","lang":"en","favorite_count":0,"created_at":"2026-11-30T10:05:23.000Z","display_text_range":[0,195],"entities":{},"id_str":"2000000000000000111","text":"%spawn\\n\\n.resides.inscribed.infect.deluxe.deduct.entomb.largesse.beholds.rotates.receipt.transcend.routine\\n\\n2nwZ9af9EjnncZP8EcLbdEEQSZcwBgI1vBVM8Wp71Tg8dApouKSJWl3fsgGIovgojdZ44pzx0qTYuXWrbgJsp7AG","user":{"id_str":"42","name":"Alice","screen_name":"alice","is_blue_verified":false,"profile_image_shape":"Circle","verified":false},"edit_control":{"edit_tweet_ids":["2000000000000000111"],"editable_until_msecs":"1796036723000","edits_remaining":"5","is_edit_eligible":true},"conversation_count":0,"conversation_count":7,"news_action_type":"conversation","isEdited":false,"isStaleEdit":false,"in_reply_to_status_id_str":"2000000000000000000","in_reply_to_user_id_str":"42","in_reply_to_screen_name":"alice"}']
@@ -593,11 +593,27 @@
         [%junk %empty-body]  [%junk %too-large]  [%junk %not-json]  [%junk %not-object]
         [%junk %empty-object]  [%junk %no-typename]  [%junk %typename]  [%junk %id]
         [%junk %wrong-id]  [%junk %user-id]  [%junk %text]  [%junk %parent]
-        [%junk %edit-fields]  [%junk %replies]
+        [%junk %edit-fields]
     ==
   ;:  weld
     (expect-eq !>(`(list [@tas @tas])`~) !>((skip want |=(t=[@tas @tas] (~(has in got) t)))))
     (expect-eq !>((lent want)) !>(~(wyt in got)))
+  ==
+++  test-reply-count-is-information
+  ::  SPEC 5.2: conversation_count is optional.  missing, mistyped or over-long
+  ::  it is 0 and the post is still a %post: no rule reads the count
+  =/  odd=(list @t)
+    :~  'no-conversation-count'  'conversation-count-string'  'conversation-count-float'
+        'conversation-count-negative-zero'  'conversation-count-11-digits'
+    ==
+  =/  hit  (skim vec-fetch |=(v=fetch-vec (lien odd |=(n=@t =(n nam.v)))))
+  ;:  weld
+    (expect-eq !>((lent odd)) !>((lent hit)))
+    %-  none
+    %+  turn  hit
+    |=  v=fetch-vec
+    =/  r  (read-body want.v sas.v body.v)
+    [nam.v &(?=(%post -.r) ?=(%post -.exp.v) =(0 replies.post.r))]
   ==
 ++  test-read-body-edges
   ::  not in vectors.json: octs whose length and atom disagree, and status precedence
@@ -658,6 +674,10 @@
           [556 '{"__typename":"Tweet","lang":"en","favorite_count":0,"created_at":"2026-11-30T10:05:23.000Z","display_text_range":[0,10],"entities":{},"id_str":"2000000000000000000","text":"groundwire","user":{"id_str":"42","name":"Alice","screen_name":"alice","is_blue_verified":false,"profile_image_shape":"Circle","verified":false},"edit_control":{"edit_tweet_ids":["2000000000000000000"],"editable_until_msecs":"1796036723000","edits_remaining":"5","is_edit_eligible":true},"conversation_count":1,"news_action_type":"conversation","isEdited":false,"isStaleEdit":false}']
           [%post [2.000.000.000.000.000.000 42 'alice' 'Alice' 'groundwire' ~ | 1 1.796.036.723.000 '2026-11-30T10:05:23.000Z']]
       ==
+      :*  'spawn-early'  2.000.000.000.000.000.055
+          [861 '{"__typename":"Tweet","lang":"en","favorite_count":0,"created_at":"2026-11-30T10:05:23.000Z","display_text_range":[0,195],"entities":{},"id_str":"2000000000000000055","text":"%spawn\\n\\n.resides.inscribed.infect.deluxe.deduct.entomb.largesse.beholds.rotates.receipt.transcend.routine\\n\\n1p2EbeTy5c63DrYtPTBMk883O53rNOyvsRY6s1nr21Hr6bAhIc0j2wxpCwUO84IoawK3bbFNhhfXcp5vpcoZxXl2","user":{"id_str":"42","name":"Alice","screen_name":"alice","is_blue_verified":false,"profile_image_shape":"Circle","verified":false},"edit_control":{"edit_tweet_ids":["2000000000000000055"],"editable_until_msecs":"1796036723000","edits_remaining":"5","is_edit_eligible":true},"conversation_count":0,"news_action_type":"conversation","isEdited":false,"isStaleEdit":false,"in_reply_to_status_id_str":"2000000000000000000","in_reply_to_user_id_str":"42","in_reply_to_screen_name":"alice"}']
+          [%post [2.000.000.000.000.000.055 42 'alice' 'Alice' '%spawn\0a\0a.resides.inscribed.infect.deluxe.deduct.entomb.largesse.beholds.rotates.receipt.transcend.routine\0a\0a1p2EbeTy5c63DrYtPTBMk883O53rNOyvsRY6s1nr21Hr6bAhIc0j2wxpCwUO84IoawK3bbFNhhfXcp5vpcoZxXl2' [~ 2.000.000.000.000.000.000] | 0 1.796.036.723.000 '2026-11-30T10:05:23.000Z']]
+      ==
       :*  'spawn-replied'  2.000.000.000.000.000.111
           [861 '{"__typename":"Tweet","lang":"en","favorite_count":0,"created_at":"2026-11-30T10:05:23.000Z","display_text_range":[0,195],"entities":{},"id_str":"2000000000000000111","text":"%spawn\\n\\n.resides.inscribed.infect.deluxe.deduct.entomb.largesse.beholds.rotates.receipt.transcend.routine\\n\\n2nwZ9af9EjnncZP8EcLbdEEQSZcwBgI1vBVM8Wp71Tg8dApouKSJWl3fsgGIovgojdZ44pzx0qTYuXWrbgJsp7AG","user":{"id_str":"42","name":"Alice","screen_name":"alice","is_blue_verified":false,"profile_image_shape":"Circle","verified":false},"edit_control":{"edit_tweet_ids":["2000000000000000111"],"editable_until_msecs":"1796036723000","edits_remaining":"5","is_edit_eligible":true},"conversation_count":1,"news_action_type":"conversation","isEdited":false,"isStaleEdit":false,"in_reply_to_status_id_str":"2000000000000000000","in_reply_to_user_id_str":"42","in_reply_to_screen_name":"alice"}']
           [%post [2.000.000.000.000.000.111 42 'alice' 'Alice' '%spawn\0a\0a.resides.inscribed.infect.deluxe.deduct.entomb.largesse.beholds.rotates.receipt.transcend.routine\0a\0a2nwZ9af9EjnncZP8EcLbdEEQSZcwBgI1vBVM8Wp71Tg8dApouKSJWl3fsgGIovgojdZ44pzx0qTYuXWrbgJsp7AG' [~ 2.000.000.000.000.000.000] | 1 1.796.036.723.000 '2026-11-30T10:05:23.000Z']]
@@ -700,6 +720,16 @@
       ['spawn' =([2.000.000.000.000.000.111 42 `2.000.000.000.000.000.000 | 0] [id author parent edited replies]:(po 'spawn'))]
       ['spawn-event' ?=([~ %spawn *] (parse-event text:(po 'spawn')))]
       ['spawn-replied' =((po 'spawn-replied') =+((po 'spawn') -(replies 1)))]
+      ['spawn-early' =([2.000.000.000.000.000.055 42 `2.000.000.000.000.000.000 | 0] [id author parent edited replies]:(po 'spawn-early'))]
+      :-  'spawn-early-event'
+      =/  a  (parse-event text:(po 'spawn'))
+      =/  b  (parse-event text:(po 'spawn-early'))
+      ?&  ?=([~ %spawn *] a)
+          ?=([~ %spawn *] b)
+          =(nym.u.a nym.u.b)
+          =(ugn.data.u.a ugn.data.u.b)
+          !=(cry.data.u.a cry.data.u.b)
+      ==
       ['rekey' =([2.000.000.000.000.000.222 42 `2.000.000.000.000.000.111 | 1] [id author parent edited replies]:(po 'rekey'))]
       ['rekey-event' =(``[.203.0.113.7 31.337] (bind (parse-event text:(po 'rekey')) |=(e=event fief.data.e)))]
       ['breach' =([2.000.000.000.000.000.333 42 `2.000.000.000.000.000.222 | 0] [id author parent edited replies]:(po 'breach'))]

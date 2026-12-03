@@ -60,10 +60,11 @@ button:disabled { opacity: .5; cursor: default; }
 button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
 button.danger { color: var(--err); }
 input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.addrow { display: flex; gap: 8px; }
+.addrow { display: flex; gap: 8px; margin-bottom: 10px; }
 .addrow input { flex: 1 1 auto; }
 .check { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; font-size: 13px; }
-.check.small { margin: 0 0 10px; }
+.check.small { margin: 0; align-items: center; font-size: 12px; color: var(--dim); }
+.check.small input { margin-top: 0; }
 .check input { margin-top: 3px; }
 .setrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
 
@@ -86,16 +87,26 @@ th { text-align: left; font-weight: 600; color: var(--dim); font-size: 12px; pad
 td { padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; min-width: 0; }
 tr:last-child td { border-bottom: 0; }
 tr.off td { opacity: .72; }
-td.name { max-width: 300px; }
+td.name { max-width: 260px; min-width: 150px; }
 td.xacct { max-width: 220px; }
-.nym { font-weight: 600; overflow-wrap: anywhere; }
+.nym { font-weight: 600; overflow-wrap: break-word; unicode-bidi: isolate; }
+button.copy {
+  display: inline; font-size: inherit; text-align: left; white-space: normal; background: none; border: 0;
+  border-radius: 4px; padding: 0; color: var(--ink); cursor: copy; max-width: 100%;
+}
+button.copy:hover { text-decoration: underline dotted; }
+button.copy.copied { color: var(--ok); }
+#own .nym { font-size: 15px; }
+.small { font-size: 12px; }
+a.xname { font-weight: 600; }
 .xname { overflow-wrap: anywhere; unicode-bidi: isolate; }
 .acts { display: flex; gap: 6px; flex-wrap: wrap; }
 .list { list-style: none; margin: 0; padding: 0; }
 .list li { padding: 8px 0; border-bottom: 1px solid var(--line); display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; font-size: 13.5px; }
 .list li:last-child { border-bottom: 0; }
 .list .main { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
-footer { max-width: 1180px; margin: 0 auto; padding: 0 16px 24px; color: var(--dim); font-size: 12px; }
+footer { max-width: 1180px; margin: 0 auto; padding: 0 16px 24px; color: var(--dim); font-size: 12px; overflow-wrap: anywhere; }
+footer .nym { font-weight: 400; }
 
 @media (max-width: 860px) {
   main { grid-template-columns: minmax(0, 1fr); padding: 12px; }

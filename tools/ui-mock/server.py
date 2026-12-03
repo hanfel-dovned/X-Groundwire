@@ -4,7 +4,7 @@
     python3 tools/ui-mock/server.py [--port 8099] [--sample state.json] [--guest]
 
 Then open http://127.0.0.1:8099/apps/x .  Switch samples at run time with
-http://127.0.0.1:8099/mock/use/<name>  (state, empty, trouble, hostile).
+http://127.0.0.1:8099/mock/use/<name>  (state, empty, trouble, hostile, missing).
 
 It serves the page, app.js and style.css from desk/app/x with the response headers of
 CONTRACT 4.5 (including the content-security-policy), answers GET /apps/x/api/state from a
@@ -24,8 +24,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.normpath(os.path.join(HERE, "..", "..", "desk", "app", "x"))
-SAMPLES = {"state": "state.json", "empty": "state-empty.json",
-           "trouble": "state-trouble.json", "hostile": "state-hostile.json"}
+SAMPLES = {"state": "state.json", "empty": "state-empty.json", "trouble": "state-trouble.json",
+           "hostile": "state-hostile.json", "missing": "state-missing.json"}
 MAX_ID = 2 ** 63 - 1
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
        "img-src 'self' data:; base-uri 'none'; form-action 'none'")
@@ -33,7 +33,7 @@ STATIC = {"/apps/x": ("index.html", "text/html; charset=utf-8"),
           "/apps/x/": ("index.html", "text/html; charset=utf-8"),
           "/apps/x/app.js": ("app.js", "text/javascript; charset=utf-8"),
           "/apps/x/style.css": ("style.css", "text/css; charset=utf-8")}
-SHIP_POSTS = ("recheck", "accept", "forget", "block", "unblock")
+SHIP_POSTS = ("recheck", "forget", "block", "unblock")
 
 STATE = {}
 GUEST = False
@@ -42,7 +42,7 @@ GUEST = False
 def load_sample(name):
     with open(os.path.join(HERE, name), encoding="utf-8") as f:
         s = json.load(f)
-    shift = int(time.time()) - s["now"]          # keep the sample's relative times
+    shift = int(time.time()) - s.get("now", int(time.time()))          # keep the sample's relative times
     def bump(o):
         for k in ("now", "first", "checked", "due", "until", "at"):
             if isinstance(o.get(k), int):
@@ -50,9 +50,12 @@ def load_sample(name):
     bump(s)
     if isinstance(s.get("halt"), int):
         s["halt"] += shift
+    if isinstance(s.get("own"), dict):
+        bump(s["own"])
     for key in ("ids", "cold", "adds"):
-        for o in s[key]:
-            bump(o)
+        for o in s.setdefault(key, []):
+            if isinstance(o, dict):
+                bump(o)
     STATE.clear()
     STATE.update(s)
 
@@ -65,7 +68,7 @@ def parse_id(t):
 
 def find(ship):
     for i in STATE["ids"]:
-        if i["ship"] == ship:
+        if isinstance(i, dict) and i.get("ship") == ship:
             return i
     return None
 
@@ -74,7 +77,7 @@ def apply(path, body):
     """Return an error tag, or None."""
     now = int(time.time())
     if path == "add":
-        if not isinstance(body, dict) or not isinstance(body.get("accept", False), bool):
+        if not isinstance(body, dict):
             return "bad-json"
         tip = parse_id(body.get("tip"))
         if tip is None:
@@ -93,8 +96,6 @@ def apply(path, body):
             rec["checked"] = now
             rec["source"] = "manual"
             rec["why"] = None
-        elif path == "accept" and rec and rec["loose"]:
-            rec["loose"], rec["accepted"] = False, True
         elif path in ("forget", "block") and rec:
             rec["status"] = "forgot"
         if path == "block" and ship not in STATE["block"]:
@@ -105,17 +106,10 @@ def apply(path, body):
     if path == "config":
         if not isinstance(body, dict):
             return "bad-json"
-        r, s = body.get("refresh"), body.get("strict")
-        if r is None and s is None:
+        r = body.get("refresh")
+        if r is None or isinstance(r, bool) or not isinstance(r, int) or r < 0:
             return "bad-json"
-        if r is not None and (isinstance(r, bool) or not isinstance(r, int) or r < 0):
-            return "bad-json"
-        if s is not None and not isinstance(s, bool):
-            return "bad-json"
-        if r is not None:
-            STATE["refresh"] = max(3600, min(7 * 86400, r))
-        if s is not None:
-            STATE["strict"] = s
+        STATE["refresh"] = max(3600, min(7 * 86400, r))
         return None
     return "not-found"
 
@@ -214,7 +208,7 @@ def main():
     GUEST = a.guest
     load_sample(os.path.basename(a.sample))
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), H)
-    print("open http://127.0.0.1:%d/apps/x   (samples: /mock/use/state|empty|trouble|hostile)" % srv.server_address[1],
+    print("open http://127.0.0.1:%d/apps/x   (samples: /mock/use/state|empty|trouble|hostile|missing)" % srv.server_address[1],
           flush=True)
     try:
         srv.serve_forever()

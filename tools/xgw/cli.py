@@ -39,10 +39,20 @@ FLAWS = {
     "event-id": "X served a different post than the one asked for",
     "xtr": "the reply's id is not newer than the root post's",
     "count": "the thread is longer than 32 events",
-    "unsettled": "the reply already has replies; a fresh verifier cannot tell them from a newer key event",
     "name": "the keys do not give this identity's name",
     "pass": "internal: the pass does not parse", "dat": "internal: the dat does not parse",
     "kelvin": "internal: wrong kelvin",
+}
+
+
+# why the agent ignored a thread that is valid by itself (SPEC 6.3, 7.1), and what to do about it
+POLICY = {
+    "conflict": ("that post is on the LATER branch of a fork: the thread's author also posted an EARLIER reply to the "
+                 "same post, and the earlier reply is the one every verifier follows",
+                 "xgw peers shows the chain this ship follows; ask the peer for the URL of its newest event on it"),
+    "regress": ("that post is an older event of the chain this ship already holds for that peer",
+                "give the URL of the peer's NEWEST event post"),
+    "ours": ("that thread is this ship's own identity", "xgw status shows it"),
 }
 
 
@@ -386,7 +396,8 @@ def _hoon_agrees(claim, posts, test, proof):
 
 
 def _verify_own(idn, args, ring, tip, want_life, want_rift, want_fief, until):
-    """Fetch tip -> root and run the verifier with our own claim.  strict, no accept: always."""
+    """Fetch tip -> root and run the verifier with our own claim.  Replies under our own posts change nothing:
+    anyone can reply on X, and no rule reads the count."""
     mock_dir, base = _x_source(args, idn)
     who = _who(idn)
     pas = keys.ring_to_pass(ring)
@@ -400,7 +411,7 @@ def _verify_own(idn, args, ring, tip, want_life, want_rift, want_fief, until):
             posts.append(val)
         return kind, val
     try:
-        proof = verify.verify_chain(get, claim=(who, pas), test=bool(idn.get("mock")), strict=True, accept=False)
+        proof = verify.verify_chain(get, claim=(who, pas), test=bool(idn.get("mock")))
     except verify.ChainError as e:
         tag = e.tag
         if tag in ("gone", "retry"):
@@ -547,8 +558,8 @@ def cmd_install_desk(args):
 
 
 def _peer_brief(p):
-    return {k: p.get(k) for k in ("ship", "nym", "status", "attested", "accepted", "loose", "source", "replies",
-                                  "life", "rift", "why", "tip")}
+    return {k: p.get(k) for k in ("ship", "nym", "handle", "name", "status", "attested", "source", "replies",
+                                  "life", "rift", "why", "tip", "rival")}
 
 
 def cmd_status(args):
@@ -559,10 +570,9 @@ def cmd_status(args):
     if run and idn.at_least("up"):
         try:
             st = shipmod.Ship(idn).scry_json("state", min(30.0, float(args.wait)))
-            out["state"] = {"registered": st.get("registered"), "strict": st.get("strict"), "test": st.get("test"),
+            out["state"] = {"registered": st.get("registered"), "test": st.get("test"),
                             "halt": st.get("halt"), "busy": st.get("busy"), "own": st.get("own"),
-                            "peers": len(st.get("ids") or []),
-                            "loose": [p.get("ship") for p in st.get("ids") or [] if p.get("loose")]}
+                            "peers": len(st.get("ids") or [])}
         except ConnError:
             out["state"] = None
     say("%s  stage %s  %s" % (idn.get("who") or "(not mined)", idn.stage, "running" if run else "not running"))
@@ -605,27 +615,41 @@ def cmd_add_peer(args):
     sh = _need_running(idn)
     path = "add/(scot %%ud %s)" % keys.hoon_ud(tip)      # a bare number is not a path element in Hoon
     cur = _conn(lambda: sh.scry_json(path))
+    held = {p.get("ship"): p for p in (_conn(lambda: sh.scry_json("state")).get("ids") or [])}
     if not (isinstance(cur, dict) and cur.get("state") == "pending"):
-        _conn(lambda: sh.poke_x("[%%add %s %s]" % (keys.hoon_ud(tip), "&" if args.accept_replies else "|")))
+        _conn(lambda: sh.poke_x("[%%add %s]" % keys.hoon_ud(tip)))
     while True:
         cur = _conn(lambda: sh.scry_json(path))
         if isinstance(cur, dict) and cur.get("state") in ("verified", "failed"):
             break
+        if cur is None:                                   # every %add the agent takes is logged at once
+            raise XgwError("the agent did not take the add (is its %x desk older than this tool?)", 1,
+                           next_step="xgw install-desk, then the same command again")
         if time.time() + 2 >= until:
             raise XgwError("the agent is still walking that thread", 4, next_step="run the same command again")
         time.sleep(2)
     if cur["state"] == "failed":
         why = cur.get("why")
-        hint = "xgw add-peer <URL> --accept-replies (only after looking at the replies on X)" \
-            if why == "unsettled" else "check that the URL is the peer's newest event post"
-        raise XgwError("the peer's thread did not verify: %s" % why, 1, next_step=hint, why=why, ship=None)
+        if why in POLICY:
+            raise XgwError("the peer was not added: %s (%s)" % (why, POLICY[why][0]), 1, next_step=POLICY[why][1],
+                           why=why, ship=None)
+        raise XgwError("the peer's thread did not verify: %s" % why, 1,
+                       next_step="check that the URL is the peer's newest event post", why=why, ship=None)
     who = cur.get("ship")
     peer = _conn(lambda: sh.scry_json(_peer_path(_ship_arg(who))))
-    loose = bool(isinstance(peer, dict) and peer.get("loose"))
+    peer = peer if isinstance(peer, dict) else {}
     say("added %s" % who)
-    nxt = ("the tip has replies: look at the thread on X; if they are not the owner's, xgw accept %s" % who) \
-        if loose else "xgw hi %s" % who
-    return done(idn.stage, nxt, ship=who, why=None, loose=loose)
+    # a fork switch (SPEC 7.1): the chain held before is not a prefix of the one held now
+    was = held.get(who)
+    replaced = bool(was and was.get("tip") not in (peer.get("chain") or []))
+    if replaced:
+        say("note: this thread has a FORK. The post you gave is on the EARLIER branch, so it REPLACED the chain this "
+            "ship held for %s (old tip %s)" % (who, was.get("tip")))
+    elif peer.get("rival"):
+        say("note: this thread has a fork. This ship follows the EARLIER reply; the later branch (post %s) is ignored"
+            % peer.get("rival"))
+    return done(idn.stage, "xgw hi %s" % who, ship=who, why=None, tip=peer.get("tip"), rival=peer.get("rival"),
+                replaced=replaced)
 
 
 def cmd_peers(args):
@@ -634,8 +658,8 @@ def cmd_peers(args):
     peers = [_peer_brief(p) for p in st.get("ids") or []]
     for p in peers:
         say("%s  %s%s%s" % (p["ship"], p["status"], "  attested" if p["attested"] else "",
-                              "  LOOSE (tip has replies)" if p["loose"] else ""))
-    return done(idn.stage, "", peers=peers, strict=st.get("strict"))
+                              "  fork: the later branch (post %s) is ignored" % p["rival"] if p["rival"] else ""))
+    return done(idn.stage, "", peers=peers)
 
 
 def _peer_cmd(tag):
@@ -649,21 +673,8 @@ def _peer_cmd(tag):
         peer = _conn(lambda: sh.scry_json(_peer_path(who))) or {}
         if tag == "forget" and peer.get("status") != "forgot":
             raise XgwError("the agent did not forget %s" % who, 1, next_step="xgw peers")
-        if tag == "accept" and peer.get("loose"):
-            raise XgwError("the agent did not accept %s" % who, 1, next_step="xgw peers")
         return done(idn.stage, "xgw peers" if tag == "recheck" else "", peer=_peer_brief(peer))
     return run
-
-
-def cmd_strict(args):
-    idn = state.resolve(args.id)
-    want = args.mode == "on"
-    sh = _need_running(idn)
-    _conn(lambda: sh.poke_x("[%%strict %s]" % ("&" if want else "|")))
-    got = _conn(lambda: sh.scry_json("state")).get("strict")
-    if got is not want:
-        raise XgwError("the agent's strict setting did not change", 1, next_step="xgw status")
-    return done(idn.stage, "", strict=got)
 
 
 def cmd_hi(args):
@@ -933,13 +944,10 @@ def build_parser():
     p.add_argument("--show", action="store_true", help=argparse.SUPPRESS)
     p = cmd("add-peer", cmd_add_peer, "add a peer by the URL of its newest event post")
     p.add_argument("peer", metavar="URL|ID")
-    p.add_argument("--accept-replies", action="store_true")
     cmd("peers", cmd_peers, "list peers")
-    for name in ("recheck", "accept", "forget"):
+    for name in ("recheck", "forget"):
         p = cmd(name, _peer_cmd(name), name + " a peer")
         p.add_argument("ship")
-    p = cmd("strict", cmd_strict, "refuse a new key whose tip has replies: on|off")
-    p.add_argument("mode", choices=("on", "off"))
     p = cmd("hi", cmd_hi, "say hi to a peer")
     p.add_argument("ship")
     cmd("stop", cmd_stop, "stop the ship")

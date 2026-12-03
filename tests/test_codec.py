@@ -227,7 +227,7 @@ class Fixtures(unittest.TestCase):
     def test_files_match_vectors(self):
         names = sorted(n[:-5] for n in os.listdir(FIXTURES) if n.endswith(".json"))
         self.assertEqual(names, sorted(V["fixtures"]))
-        self.assertEqual(len(names), 9)
+        self.assertEqual(len(names), 10)
         for n in names:
             with open(os.path.join(FIXTURES, n + ".json"), "rb") as fh:
                 raw = fh.read()
@@ -244,7 +244,7 @@ class Generator(unittest.TestCase):
         r = subprocess.run([sys.executable, os.path.join(REPO, "tools", "gen_vectors.py")], capture_output=True,
                            text=True, timeout=120)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("10 files match (84 walk scenarios, 74 fetch cases)", r.stdout)
+        self.assertIn("11 files match (90 walk scenarios, 74 fetch cases)", r.stdout)
 
 
 if __name__ == "__main__":

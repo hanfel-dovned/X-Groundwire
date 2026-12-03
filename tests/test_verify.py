@@ -1,4 +1,4 @@
-"""verify.py: all 84 walk scenarios of vectors.json, and the tooling's V8 helpers (settled, verify_chain)."""
+"""verify.py: every walk scenario and fork vector of vectors.json, and verify_chain as the tooling runs it."""
 import json
 import os
 import unittest
@@ -24,7 +24,7 @@ def claim(c):
 
 class Walk(unittest.TestCase):
     def test_all_scenarios(self):
-        self.assertEqual(len(V["walk"]), 84)
+        self.assertEqual(len(V["walk"]), 90)
         seen = set()
         for s in V["walk"]:
             with self.subTest(name=s["name"]):
@@ -41,7 +41,7 @@ class Walk(unittest.TestCase):
                     p = r[1]
                     self.assertEqual(sorted(p), sorted(["who", "pas", "nym", "life", "rift", "fief", "sponsor",
                                                         "author", "handle", "name", "root", "tip", "chain",
-                                                        "replies", "until"]))
+                                                        "replies", "until", "created"]))
                     self.assertEqual(p["who"], hx(e["who_hex"]))
                     self.assertEqual(obphon.num_to_patp(p["who"]), e["who"])
                     self.assertEqual(p["pas"], hx(e["pass"]))
@@ -53,7 +53,7 @@ class Walk(unittest.TestCase):
                     self.assertEqual((p["handle"], p["name"]), (e["handle"], e["name"]))
                     self.assertEqual((p["root"], p["tip"]), (int(e["root"]), int(e["tip"])))
                     self.assertEqual(p["chain"], [int(c) for c in e["chain"]])
-                    self.assertEqual((p["replies"], p["until"]), (e["replies"], e["until"]))
+                    self.assertEqual((p["replies"], p["until"], p["created"]), (e["replies"], e["until"], e["created"]))
         self.assertEqual(seen, FLAWS)                                    # every one of the 20 flaw tags
 
     def test_points(self):
@@ -91,19 +91,87 @@ class Walk(unittest.TestCase):
         self.assertEqual(verify.check_claim((who, low), mnemonym.nym_of), ("flaw", "xtr"))
 
 
-class Settled(unittest.TestCase):
-    def test_truth_table(self):
-        for replies in (0, 1):
-            for accept in (False, True):
-                for strict in (False, True):
-                    want = not (replies > 0 and not accept and strict)
-                    self.assertEqual(verify.settled({"replies": replies}, accept, strict), want)
+class Replies(unittest.TestCase):
+    """Anyone on X can reply to any post: the reply counts decide nothing."""
 
-    def test_default_is_strict(self):
-        self.assertFalse(verify.settled({"replies": 1}))
-        self.assertTrue(verify.settled({"replies": 0}))
-        self.assertFalse(verify.settled({"replies": 3}, False))
-        self.assertTrue(verify.settled({"replies": 3}, True))
+    def test_every_scenario_ends_the_same_whatever_the_reply_counts(self):
+        n_ok = 0
+        for s in V["walk"]:
+            with self.subTest(name=s["name"]):
+                posts = [post(q) for q in s["posts_tip_first"]]
+                want = verify.walk(claim(s["claim"]), posts, mnemonym.nym_of, s["test_mode"])
+                for count in (0, 1, 4242, 9999999999):
+                    got = verify.walk(claim(s["claim"]), [dict(q, replies=count) for q in posts], mnemonym.nym_of,
+                                      s["test_mode"])
+                    if want[0] != "ok":
+                        self.assertEqual(got, want)
+                    else:
+                        n_ok += 1
+                        self.assertEqual(got[0], "ok")
+                        self.assertEqual(got[1]["replies"], count)       # kept, as information
+                        self.assertEqual(dict(got[1], replies=want[1]["replies"]), want[1])
+        self.assertGreater(n_ok, 40)
+
+    def test_the_removed_helpers_are_gone(self):
+        self.assertFalse(hasattr(verify, "settled"))
+        import inspect
+        self.assertEqual(sorted(inspect.signature(verify.verify_chain).parameters),
+                         ["claim", "fetch", "nym_of", "test", "tip"])
+
+
+class Fork(unittest.TestCase):
+    """SPEC 7.1: how a shown event chain stands to the pinned one."""
+    MIRROR = {"same": "same", "ahead": "behind", "behind": "ahead", "win": "lose", "lose": "win"}
+
+    def test_all_vectors(self):
+        self.assertEqual(len(V["fork"]), 22)
+        seen = set()
+        for f in V["fork"]:
+            with self.subTest(name=f["name"]):
+                pin, shown = [int(i) for i in f["pin"]], [int(i) for i in f["shown"]]
+                self.assertEqual(verify.relate(pin, shown), f["expect"])
+                self.assertEqual(verify.relate(shown, pin), self.MIRROR[f["expect"]])
+                self.assertEqual(verify.relate(pin, pin), "same")
+                seen.add(f["expect"])
+        self.assertEqual(seen, set(self.MIRROR))
+
+    def test_the_four_cases(self):
+        a, b, c = 100, 200, 300
+        self.assertEqual(verify.relate([a, b], [a, b]), "same")                  # (a) identical: confirm
+        self.assertEqual(verify.relate([a], [a, b]), "ahead")                    # (b) newer events: update
+        self.assertEqual(verify.relate([a, b], [a]), "behind")                   # (c) a stale claim: ignore
+        self.assertEqual(verify.relate([a, c], [a, b]), "win")                   # (d) the earlier reply wins ...
+        self.assertEqual(verify.relate([a, b], [a, c]), "lose")                  #     ... and the later one loses
+
+    def test_the_lower_id_wins_whatever_follows(self):
+        tails = ([], [900], [1, 2, 3], [10 ** 18, 1])
+        for x in tails:
+            for y in tails:
+                self.assertEqual(verify.relate([200] + x, [100] + y), "win")     # fork at event 1
+                self.assertEqual(verify.relate([100] + x, [200] + y), "lose")
+                self.assertEqual(verify.relate([50, 200] + x, [50, 100] + y), "win")     # at event 2
+                self.assertEqual(verify.relate([50, 100] + x, [50, 200] + y), "lose")
+        self.assertEqual(verify.relate([111, 222, 333], [55]), "win")            # the winner is shorter
+        self.assertEqual(verify.relate([55], [111, 222, 333]), "lose")           # the loser is longer
+        self.assertEqual(verify.relate([9], [10]), "lose")                       # numbers, not strings
+
+    def test_fixture_branches_are_one_comet(self):
+        """Two %spawn replies to one root with one signing key: both verify, both name the same comet."""
+        who = hx(I["who_hex"])
+        late = verify.verify_chain(fixture_fetch(["root", "spawn"]), tip=int(I["life1"]["tip"]))
+        early = verify.verify_chain(fixture_fetch(["root", "spawn-early"]), tip=int(I["fork"]["tip"]))
+        long = verify.verify_chain(fixture_fetch(["root", "spawn-replied", "rekey", "breach"]), tip=int(I["life3"]["tip"]))
+        self.assertEqual((late["who"], early["who"], long["who"]), (who, who, who))
+        self.assertEqual((early["pas"], early["chain"]), (hx(I["fork"]["pass"]), [int(I["fork"]["tip"])]))
+        self.assertNotEqual(late["pas"], early["pas"])
+        self.assertEqual(verify.relate(late["chain"], early["chain"]), "win")
+        self.assertEqual(verify.relate(long["chain"], early["chain"]), "win")    # also against the life-3 chain
+        self.assertEqual(verify.relate(early["chain"], late["chain"]), "lose")
+        self.assertEqual(verify.relate(early["chain"], long["chain"]), "lose")
+        self.assertEqual(verify.relate(late["chain"], long["chain"]), "ahead")   # control: no fork there
+        with self.assertRaises(verify.ChainError) as cm:                         # another account's reply is no branch
+            verify.verify_chain(fixture_fetch(["root", "foreign"]), tip=2000000000000000444)
+        self.assertEqual(cm.exception.tag, "author")
 
 
 def fixture_fetch(names):
@@ -121,29 +189,21 @@ class VerifyChain(unittest.TestCase):
 
     def test_spawn_fixture(self):
         p = verify.verify_chain(fixture_fetch(["root", "spawn"]), claim=(self.WHO, hx(I["life1"]["pass"])))
-        self.assertEqual((p["who"], p["life"], p["rift"], p["replies"], p["loose"]), (self.WHO, 1, 0, 0, False))
+        self.assertEqual((p["who"], p["life"], p["rift"], p["replies"]), (self.WHO, 1, 0, 0))
+        self.assertNotIn("loose", p)
+        self.assertEqual(p["created"], "2026-11-30T10:05:23.000Z")           # the ROOT post's created_at
         p2 = verify.verify_chain(fixture_fetch(["root", "spawn"]), tip=int(I["life1"]["tip"]))
         self.assertEqual((p2["who"], p2["pas"]), (self.WHO, hx(I["life1"]["pass"])))
 
-    def test_spawn_replied_is_unsettled_by_default(self):
-        f = fixture_fetch(["root", "spawn-replied"])
-        cl = (self.WHO, hx(I["life1"]["pass"]))
-        with self.assertRaises(verify.ChainError) as cm:
-            verify.verify_chain(f, claim=cl)
-        self.assertEqual(cm.exception.tag, "unsettled")
-        with self.assertRaises(verify.ChainError):
-            verify.verify_chain(f, tip=int(I["life1"]["tip"]), strict=True)
-
-    def test_spawn_replied_loose_when_not_strict(self):
-        p = verify.verify_chain(fixture_fetch(["root", "spawn-replied"]), claim=(self.WHO, hx(I["life1"]["pass"])),
-                                strict=False)
-        self.assertEqual((p["replies"], p["loose"]), (1, True))
-
-    def test_spawn_replied_accept(self):
-        for strict in (True, False):
-            p = verify.verify_chain(fixture_fetch(["root", "spawn-replied"]), tip=int(I["life1"]["tip"]),
-                                    strict=strict, accept=True)
-            self.assertEqual((p["replies"], p["loose"]), (1, False))
+    def test_a_tip_with_replies_verifies_like_any_other(self):
+        bare = verify.verify_chain(fixture_fetch(["root", "spawn"]), claim=(self.WHO, hx(I["life1"]["pass"])))
+        for kw in (dict(claim=(self.WHO, hx(I["life1"]["pass"]))), dict(tip=int(I["life1"]["tip"]))):
+            p = verify.verify_chain(fixture_fetch(["root", "spawn-replied"]), **kw)
+            self.assertEqual(p["replies"], 1)
+            self.assertEqual(dict(p, replies=0), bare)
+        for gone in ("strict", "accept"):                                     # the old switches are not arguments
+            with self.assertRaises(TypeError):
+                verify.verify_chain(fixture_fetch(["root", "spawn"]), tip=int(I["life1"]["tip"]), **{gone: True})
 
     def test_life3(self):
         p = verify.verify_chain(fixture_fetch(["root", "spawn-replied", "rekey", "breach"]),
@@ -171,7 +231,7 @@ class VerifyChain(unittest.TestCase):
         self.assertEqual(cm.exception.tag, "bad-id")
 
     def test_walk_has_no_loose_key(self):
-        s = [x for x in V["walk"] if x["name"] == "truncated-claim-walk-ok-but-unsettled"][0]
+        s = [x for x in V["walk"] if x["name"] == "tip-with-replies-ok"][0]
         r = verify.walk(claim(s["claim"]), [post(q) for q in s["posts_tip_first"]], mnemonym.nym_of)
         self.assertEqual(r[0], "ok")
         self.assertEqual(r[1]["replies"], 1)

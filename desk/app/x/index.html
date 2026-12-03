@@ -15,6 +15,7 @@
     <h1>X identities</h1>
     <span class="sub">Groundwire comets backed by a thread on X</span>
     <span class="grow"></span>
+    <label class="check small"><input id="show-p" type="checkbox"><span>Show @p</span></label>
     <span id="conn" class="conn" role="status" aria-live="polite">loading</span>
   </div>
 </header>
@@ -24,7 +25,7 @@
   <div id="banners" aria-live="polite"></div>
 
   <section class="panel" aria-labelledby="h-own">
-    <h2 id="h-own">This ship</h2>
+    <h2 id="h-own">Your Groundwire identity</h2>
     <div id="own" class="kv"></div>
   </section>
 
@@ -38,8 +39,8 @@
              maxlength="300" placeholder="https://x.com/name/status/1234567890">
       <button id="add-go" type="button" class="primary">Add</button>
     </div>
-    <label class="check"><input id="add-accept" type="checkbox">
-      <span>Accept even if the post has replies (I have read the replies on X)</span></label>
+    <p class="hint">Anyone can reply to a thread; replies by other accounts are ignored. If the author posted two
+      competing key posts, the earlier one wins.</p>
     <p id="add-msg" class="msg" role="status" aria-live="polite"></p>
     <div id="adds"></div>
   </section>
@@ -47,8 +48,6 @@
   <section class="panel wide" aria-labelledby="h-ids">
     <div class="panel-head">
       <h2 id="h-ids">Identities <span id="ids-n" class="count"></span></h2>
-      <span class="grow"></span>
-      <label class="check small"><input id="show-p" type="checkbox"><span>Show @p</span></label>
     </div>
     <div id="ids"></div>
   </section>
@@ -77,8 +76,6 @@
       <span>hours (1 to 168)</span>
       <button id="set-refresh-go" type="button">Save</button>
     </div>
-    <label class="check"><input id="set-strict" type="checkbox">
-      <span>Strict: refuse a new key whose tip has replies</span></label>
     <p id="set-msg" class="msg" role="status" aria-live="polite"></p>
   </section>
 </main>

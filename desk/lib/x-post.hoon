@@ -90,7 +90,9 @@
         p.u.ise
         !=(p.u.eid ~[[%s u.ids]])
     ==
-  ?~  rep=(num jon 'conversation_count')  [%junk %replies]
+  ::  the reply count is information only (SPEC 5.2): a missing or odd one is 0
+  ::
+  =/  rep=@ud  (fall (num jon 'conversation_count') 0)
   =/  until=@ud
     ?~  u=(str ec 'editable_until_msecs' 13)  0
     (fall (dec-of u.u 13) 0)
@@ -98,7 +100,7 @@
   :*  u.id  u.uid
       (fall (str usr 'screen_name' 64) '')
       (fall (str usr 'name' 256) '')
-      txt  u.parent  edited  u.rep  until
+      txt  u.parent  edited  rep  until
       (fall (str jon 'created_at' 32) '')
   ==
 ::  +read-body: status + body -> fetched (the part shared with the Python twin)

@@ -6,7 +6,6 @@
   "base": "",
   "halt": null,
   "refresh": 86400,
-  "strict": false,
   "busy": {
     "jobs": 1,
     "queued": 0
@@ -14,31 +13,37 @@
   "csrf": "0v1a.2b3c4.d5e6f.7g8h9.mock0",
   "own": {
     "ship": "~sampel-ticlyr-dozzod-fipnus--binwet-marzod-ridlur-palnet",
+    "nym": ".granite.willow.sparrow.lagoon",
     "x": true,
     "state": "verified",
     "why": null,
-    "life": 1,
+    "handle": "sampel_gw",
+    "name": "Sam P.",
+    "author": "1700000000000000042",
+    "root": "2000000000000000900",
+    "tip": "2000000000000000955",
+    "events": 2,
+    "life": 2,
     "rift": 0,
-    "jael_life": 1,
+    "jael_life": 2,
     "jael_rift": 0,
     "match": true,
-    "replies": 0
+    "fief": "198.51.100.20:31337",
+    "checked": 1796212200,
+    "created": "Tue Nov 24 09:15:00 +0000 2026",
+    "replies": 3
   },
   "ids": [
     {
       "ship": "~nacmev-doplyr-tapfyl-ricmud--sibnul-habsyp-dacwyt-ricmud",
       "nym": ".resides.inscribed.teaspoon.bullfrog",
+      "handle": "alice",
+      "name": "Alice",
+      "author": "42",
       "status": "verified",
       "attested": true,
-      "accepted": false,
-      "loose": false,
       "source": "packet",
       "checking": false,
-      "x": {
-        "id": "42",
-        "handle": "alice",
-        "name": "Alice"
-      },
       "root": "2000000000000000000",
       "tip": "2000000000000000111",
       "chain": [
@@ -53,22 +58,19 @@
       "due": 1796298400,
       "strikes": 0,
       "rival": null,
-      "why": null
+      "why": null,
+      "created": "Wed Nov 25 18:03:11 +0000 2026"
     },
     {
       "ship": "~dozryx-tomlyn-fadwer-sigpex--bitmyr-lodnup-harsug-ticdev",
       "nym": ".candle.orbit.pewter.lantern",
+      "handle": "bob_builds",
+      "name": "Bob",
+      "author": "1700000000000000001",
       "status": "verified",
       "attested": false,
-      "accepted": false,
-      "loose": false,
       "source": "manual",
       "checking": true,
-      "x": {
-        "id": "1700000000000000001",
-        "handle": "bob_builds",
-        "name": "Bob"
-      },
       "root": "2000000000000000200",
       "tip": "2000000000000000255",
       "chain": [
@@ -83,23 +85,20 @@
       "checked": 1796212000,
       "due": 1796298400,
       "strikes": 0,
-      "rival": null,
-      "why": null
+      "rival": "2000000000000000260",
+      "why": null,
+      "created": "Wed Nov 25 18:03:11 +0000 2026"
     },
     {
       "ship": "~mognus-pilwed-ralsyp-dolnet--tirmex-hobwyn-sampel-wacful",
       "nym": ".meadow.signal.copper.thistle",
+      "handle": "carol",
+      "name": "Carol C.",
+      "author": "77",
       "status": "verified",
       "attested": false,
-      "accepted": false,
-      "loose": true,
       "source": "manual",
       "checking": false,
-      "x": {
-        "id": "77",
-        "handle": "carol",
-        "name": "Carol C."
-      },
       "root": "2000000000000000300",
       "tip": "2000000000000000301",
       "chain": [
@@ -114,22 +113,19 @@
       "due": 1796298400,
       "strikes": 0,
       "rival": null,
-      "why": null
+      "why": null,
+      "created": "Wed Nov 25 18:03:11 +0000 2026"
     },
     {
       "ship": "~winfep-dablux-normeg-tidsul--racnyd-fosbel-mipter-lagryn",
       "nym": ".harbor.velvet.quartz.ember",
+      "handle": "dave",
+      "name": "Dave",
+      "author": "88",
       "status": "stale",
       "attested": true,
-      "accepted": false,
-      "loose": false,
       "source": "packet",
       "checking": false,
-      "x": {
-        "id": "88",
-        "handle": "dave",
-        "name": "Dave"
-      },
       "root": "2000000000000000400",
       "tip": "2000000000000000401",
       "chain": [
@@ -144,7 +140,8 @@
       "due": 1796213400,
       "strikes": 3,
       "rival": null,
-      "why": "gone"
+      "why": "gone",
+      "created": "Wed Nov 25 18:03:11 +0000 2026"
     }
   ],
   "cold": [
@@ -179,5 +176,9 @@
       "why": "no-event"
     }
   ],
-  "block": []
+  "block": [],
+  "bucket": {
+    "tokens": 57,
+    "cap": 60
+  }
 }

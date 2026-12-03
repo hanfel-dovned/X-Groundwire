@@ -15,7 +15,7 @@ import unittest
 import warnings
 from unittest import mock as um
 
-from xgw import cli, codec, desk, gateway, keys, miner, mock, obphon, paths, release, state
+from xgw import cli, codec, desk, gateway, keys, miner, mock, obphon, paths, release, state, xapi
 from xgw import ship as shipmod
 from xgw.connsock import ConnError, ConnSock, GoofError
 
@@ -179,7 +179,9 @@ class Basics(Case):
         for argv in ([], ["nope"], ["finalize"], ["begin", "--root-url", "not a url"],
                      ["begin", "--root-url", url("a", 5), "--fief", "203.0.113.7:31337"],
                      ["finalize", "--spawn-url", url("a", 5), "--accept-replies"],
-                     ["breach"], ["mock"], ["mock", "rm", "5"], ["setup", "--tag", "x"], ["strict", "maybe"],
+                     ["breach"], ["mock"], ["mock", "rm", "5"], ["setup", "--tag", "x"],
+                     ["strict", "on"], ["strict", "off"], ["accept", "~zod"],        # commands that no longer exist
+                     ["add-peer", "20", "--accept-replies"],
                      ["status", "--id", "../../etc"]):
             code, res, out = self.h.run(*argv)
             self.assertEqual(code, 2, argv)
@@ -488,21 +490,26 @@ class Finalize(Case):
         code, res2, _ = self.h.run("finalize", "--spawn-url", url("alice", reply))
         self.assertEqual((code, res2["tip"], res2["life"]), (0, str(reply), 1), res2)
 
-    def test_a_replied_tip_is_refused_and_there_is_no_flag_around_it(self):
+    def test_replies_under_our_own_reply_change_nothing(self):
+        """Anyone can reply on X.  A reply under the %spawn post is no reason to refuse it."""
         root, res = self.w.mined()
         reply = mock.post(self.w.x, 42, "alice", res["text"], reply_to=root)
         mock.post(self.w.x, 99, "stranger", "nice ship", reply_to=reply)
+        mock.post(self.w.x, 42, "alice", "thanks!", reply_to=reply)            # the owner's own chat reply, too
+        self.assertEqual(xapi.fetch(reply, mock_dir=self.w.x)[1]["replies"], 2)
         code, res2, _ = self.h.run("finalize", "--spawn-url", url("alice", reply))
-        self.assertEqual((code, res2["flaw"]), (1, "unsettled"))
-        self.assertIn("begin --remine", res2["next_step"])
-        self.assertEqual(self.idn().stage, "mined")
-        self.assertFalse(os.path.exists(os.path.join(self.h.id_dir(root), "secret", "boot.feed")))
-        self.assertEqual(keys.ring_parts(keys.read_ring(self.idn().ring))[3], 0)       # the ring is untouched
+        self.assertEqual((code, res2["stage"], res2["tip"], res2["life"], res2["rift"]),
+                         (0, "attested", str(reply), 1, 0), res2)
+        self.assertTrue(os.path.exists(os.path.join(self.h.id_dir(root), "secret", "boot.feed")))
+        self.assertEqual(keys.ring_parts(keys.read_ring(self.idn().ring))[3], reply)
         for flag in ("--accept-replies", "--accept", "--no-strict", "--strict=off", "--force"):
             self.assertEqual(self.h.run("finalize", "--spawn-url", url("alice", reply), flag)[0], 2, flag)
         opts = {a for p in cli.build_parser()._subparsers._group_actions[0].choices["finalize"]._actions
                 for a in p.option_strings}
         self.assertEqual(opts, {"-h", "--help", "--id", "--wait", "--mock-x", "--spawn-url"})
+        cmds = set(cli.build_parser()._subparsers._group_actions[0].choices)
+        self.assertEqual(cmds & {"strict", "accept"}, set())
+        self.assertTrue({"add-peer", "recheck", "forget", "peers"} <= cmds)
 
     def test_flaws_name_the_recovery(self):
         root, res = self.w.mined()
@@ -621,8 +628,12 @@ class Ship(Case):
         # ---- status / url / code
         code, res, _ = self.h.run("status")
         self.assertEqual((code, res["running"], res["stage"], res["who"], res["mock"]), (0, True, "installed", who, True))
-        self.assertEqual((res["state"]["registered"], res["state"]["strict"], res["state"]["test"],
-                          res["state"]["peers"]), (True, False, True, 0))
+        self.assertEqual((res["state"]["registered"], res["state"]["test"], res["state"]["peers"]), (True, True, 0))
+        self.assertEqual(set(res["state"]) & {"strict", "loose"}, set())
+        own = res["state"]["own"]
+        self.assertEqual((own["state"], own["ship"], own["nym"], own["handle"], own["author"], own["root"], own["tip"],
+                          own["events"], own["life"], own["rift"], own["match"]),
+                         ("verified", who, st.get("nym"), "alice", "42", str(root), str(reply), 1, 1, 0, True))
         code, res, _ = self.h.run("url")
         self.assertEqual((code, res["url"]), (0, "http://localhost:%d/apps/x" % port))
         code, res, out = self.h.run("code")
@@ -642,28 +653,51 @@ class Ship(Case):
         code, res, _ = self.h.run("add-peer", url("bob", ROOT_B))              # the root is not an event post
         self.assertEqual((code, res["why"]), (1, "no-event"))
         code, res, _ = self.h.run("add-peer", url("bob", tip))
-        self.assertEqual((code, res["ship"], res["loose"], res["why"]), (0, bship, False, None))
+        self.assertEqual((code, res["ship"], res["why"], res["tip"], res["rival"], res["replaced"]),
+                         (0, bship, None, str(tip), None, False))
+        self.assertNotIn("loose", res)
         self.assertIn("hi", res["next_step"])
         code, res, out = self.h.run("peers")
         self.assertEqual((code, len(res["peers"]), res["peers"][0]["ship"], res["peers"][0]["nym"],
-                          res["peers"][0]["loose"], res["peers"][0]["status"]), (0, 1, bship, bnym, False, "verified"))
+                          res["peers"][0]["handle"], res["peers"][0]["status"]), (0, 1, bship, bnym, "bob", "verified"))
+        self.assertEqual(set(res["peers"][0]) & {"loose", "accepted"}, set())
+        self.assertNotIn("strict", res)
         self.assertEqual(self.h.run("hi", bship)[0], 0)
-        mock.set_replies(self.w.x, tip, 2)                                     # a stranger replied to B's tip
-        code, res, _ = self.h.run("add-peer", str(tip))
-        self.assertEqual((code, res["loose"]), (0, True))                      # default: installed, flagged
-        self.assertIn("xgw accept %s" % bship, res["next_step"])
-        self.assertEqual(self.h.run("status")[1]["state"]["loose"], [bship])
-        code, res, _ = self.h.run("accept", bship)
-        self.assertEqual((code, res["peer"]["loose"], res["peer"]["accepted"]), (0, False, True))
-        code, res, _ = self.h.run("strict", "on")
-        self.assertEqual((code, res["strict"]), (0, True))
-        code, res, _ = self.h.run("add-peer", str(tip))                        # strict: fail closed
-        self.assertEqual((code, res["why"]), (1, "unsettled"))
-        self.assertIn("--accept-replies", res["next_step"])
-        code, res, _ = self.h.run("add-peer", str(tip), "--accept-replies")
-        self.assertEqual((code, res["ship"], res["loose"]), (0, bship, False))
-        code, res, _ = self.h.run("strict", "off")
-        self.assertEqual((code, res["strict"]), (0, False))
+        # ---- replies decide nothing: strangers replied to B's tip
+        mock.set_replies(self.w.x, tip, 2)
+        code, res, out = self.h.run("add-peer", str(tip))
+        self.assertEqual((code, res["ship"], res["why"], res["rival"]), (0, bship, None, None))
+        self.assertIn("hi", res["next_step"])
+        self.assertNotIn("replies", out.lower())
+        self.assertEqual(self.h.run("peers")[1]["peers"][0]["replies"], 2)     # shown, as information
+        self.assertNotIn("loose", self.h.run("status")[1]["state"])
+        # ---- the fork rule (SPEC 7.1).  B's account posts a SECOND %spawn reply to its root: a later branch
+        _, _, _, bugn, _ = test_identity(ROOT_B)
+        cry2 = keys.seed_pub(keys.new_seed())
+        late = mock.post(self.w.x, 43, "bob", codec.event_text("spawn", bnym, codec.en_data(bugn, cry2)), reply_to=ROOT_B)
+        self.assertGreater(late, tip)
+        code, res, _ = self.h.run("add-peer", url("bob", late))                # the later reply loses
+        self.assertEqual((code, res["why"], res["ship"]), (1, "conflict", None))
+        self.assertIn("LATER branch", res["error"])
+        self.assertIn("peers", res["next_step"])
+        peer = self.h.run("peers")[1]["peers"][0]
+        self.assertEqual((peer["tip"], peer["rival"]), (str(tip), str(late)))  # the pin stays; the loser is noted
+        self.assertIn("fork", self.h.outputs[-1])
+        # a newer event on the pinned chain is a normal update; its own first event is then a stale claim
+        rekey = mock.post(self.w.x, 43, "bob", codec.event_text("rekey", bnym, codec.en_data(bugn, cry2)), reply_to=tip)
+        code, res, _ = self.h.run("add-peer", url("bob", rekey))
+        self.assertEqual((code, res["ship"], res["tip"], res["rival"], res["replaced"]),
+                         (0, bship, str(rekey), str(late), False))
+        code, res, _ = self.h.run("add-peer", url("bob", tip))
+        self.assertEqual((code, res["why"]), (1, "regress"))
+        self.assertIn("NEWEST", res["next_step"])
+        self.assertEqual(self.h.run("peers")[1]["peers"][0]["life"], 2)
+        # our own thread is not a peer
+        code, res, _ = self.h.run("add-peer", url("alice", reply))
+        self.assertEqual((code, res["why"]), (1, "ours"))
+        self.assertEqual(len(self.h.run("peers")[1]["peers"]), 1)
+        self.assertEqual(self.h.run("accept", bship)[0], 2)                    # no such commands any more
+        self.assertEqual(self.h.run("strict", "on")[0], 2)
         code, res, _ = self.h.run("recheck", bship)
         self.assertEqual((code, res["peer"]["ship"]), (0, bship))
         self.assertEqual(self.h.run("recheck", "~zod")[0], 1)                  # not a peer
@@ -711,13 +745,10 @@ class Ship(Case):
         self.assertEqual(self.h.run("breach", "begin")[1]["text"], btext)      # again: the same text
         self.assertTrue(self.h.run("status")[1]["breach_pending"])
         breach = mock.post(self.w.x, 42, "alice", btext, reply_to=reply)
-        mock.set_replies(self.w.x, breach, 1)
-        code, res, _ = self.h.run("breach", "finalize", "--url", url("alice", breach))
-        self.assertEqual((code, res["flaw"]), (1, "unsettled"))                # a replied tip is refused here too
-        self.assertTrue(shipmod.running(self.idn()))                           # ... and nothing was touched
-        self.assertTrue(os.path.isdir(os.path.join(d, "pier", ".urb")))
+        mock.set_replies(self.w.x, breach, 3)                                  # replies under it change nothing
         self.assertEqual(self.h.run("breach", "finalize", "--url", url("alice", breach), "--accept-replies")[0], 2)
-        mock.set_replies(self.w.x, breach, 0)
+        self.assertTrue(shipmod.running(self.idn()))                           # a usage error touched nothing
+        self.assertTrue(os.path.isdir(os.path.join(d, "pier", ".urb")))
         code, res, _ = self.h.run("breach", "finalize", "--url", url("alice", breach))
         self.assertEqual((code, res["stage"], res["life"], res["rift"], res["tip"]), (0, "attested", 2, 1, str(breach)))
         self.assertFalse(shipmod.running(self.idn()))
@@ -752,6 +783,35 @@ class Ship(Case):
         for name in os.listdir(os.path.join(d, "secret")):
             self.assertEqual(mode(os.path.join(d, "secret", name)), 0o600, name)
         self.assertEqual(mode(os.path.join(d, "vere.log")), 0o600)
+
+    def test_a_fork_switch_is_reported(self):
+        """SPEC 7.1, loser first then winner: the later branch is added first, then the earlier one replaces it."""
+        self.w.installed()
+        tip = self.w.peer_thread()                                             # B's first %spawn reply: the EARLIER one
+        _, bwho, bnym, bugn, _ = test_identity(ROOT_B)
+        bship = obphon.num_to_patp(bwho)
+        cry2 = keys.seed_pub(keys.new_seed())
+        late = mock.post(self.w.x, 43, "bob", codec.event_text("spawn", bnym, codec.en_data(bugn, cry2)), reply_to=ROOT_B)
+        mock.post(self.w.x, 99, "stranger", codec.event_text("spawn", bnym, codec.en_data(bugn, cry2)), reply_to=ROOT_B)
+        code, res, _ = self.h.run("add-peer", url("bob", late))                # this verifier has only seen the later one
+        self.assertEqual((code, res["ship"], res["tip"], res["rival"], res["replaced"]),
+                         (0, bship, str(late), None, False))
+        code, res, out = self.h.run("add-peer", url("bob", tip))               # shown the earlier one: it converges
+        self.assertEqual((code, res["ship"], res["tip"], res["rival"], res["replaced"]),
+                         (0, bship, str(tip), str(late), True))
+        self.assertIn("REPLACED", out)
+        peer = self.h.run("peers")[1]["peers"][0]
+        self.assertEqual((peer["tip"], peer["rival"], peer["life"]), (str(tip), str(late), 1))
+        code, res, _ = self.h.run("add-peer", url("bob", late))                # and it does not go back
+        self.assertEqual((code, res["why"]), (1, "conflict"))
+        code, res, _ = self.h.run("add-peer", url("bob", tip))                 # the winner again: nothing new
+        self.assertEqual((code, res["replaced"], res["tip"]), (0, False, str(tip)))
+        self.assertEqual(len(self.h.run("peers")[1]["peers"]), 1)
+        # an agent that ignores the poke (an older desk, whose %add had another shape) is said so, not waited for
+        with um.patch.object(shipmod.Ship, "poke_x", lambda self, noun: None):
+            code, res, _ = self.h.run("add-peer", "20")
+        self.assertEqual(code, 1)
+        self.assertIn("install-desk", res["next_step"])
 
     def test_public_http_and_fief_port(self):
         root = mock.post(self.w.x, 42, "alice", "groundwire")

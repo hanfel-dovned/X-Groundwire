@@ -12,6 +12,9 @@ protocol rules (`tools/xgw/codec.py`, `verify.py`, `xapi.py`, or the Hoon librar
 then the ship suite (`docs/TESTING.md`). `gen_hoon_tests.py --selfcheck FILE` also writes an expression that
 `urbit eval` can run to prove every embedded cord literal is the bytes it claims.
 
+`make test` and `tools/evalcheck.py` look for an eval binary in `$XGW_EVAL` first, then in the installed release
+under `XGW_HOME`. Set `XGW_EVAL` when the tests must not touch a real identity's home.
+
 - `tools/gen_vectors.py` is the in-repo form of the design generator (`gen.py` over the reference twin `xref.py`):
   same scenarios, same order, same output bytes, but it imports `tools/xgw` instead of a separate twin. Without
   `--write` it only compares.

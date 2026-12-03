@@ -33,6 +33,7 @@ def seed(tag): return int.from_bytes(hashlib.sha256(tag.encode()).digest(), "lit
 
 R, E1, E2, E3, EF, R2 = (2000000000000000000, 2000000000000000111, 2000000000000000222,
                          2000000000000000333, 2000000000000000444, 1999999999999999555)
+E0 = 2000000000000000055                        # an EARLIER reply to the root than E1: the other branch of a fork
 AUTH, AUTH2 = 42, 43
 dat = X.make_dat(1, R)
 # deterministic "mining": first n whose name has a star numeric sponsor and a TLD-free nym
@@ -43,13 +44,16 @@ while True:
     nym = nym_of(who)
     if X.star_ok(who) and not any(w in X.TLD_WORDS for w in nym.split(".")): break
     n += 1
-crys = [seed("xgw-vector-cry-%d" % i) for i in (1, 2, 3)]
+crys = [seed("xgw-vector-cry-%d" % i) for i in (1, 2, 3, 4)]
 cryp = [X.seed_pub(c) for c in crys]
 FIEF = ((203 << 24) | (0 << 16) | (113 << 8) | 7, 31337)
 d1 = X.en_data(ugn, cryp[0]); d1f = X.en_data(ugn, cryp[0], FIEF)
 d2 = X.en_data(ugn, cryp[1], FIEF); d3 = X.en_data(ugn, cryp[2], FIEF)
 ring1 = X.make_ring(sgn, crys[0], dat, E1); pas1 = X.ring_to_pass(ring1)
 ring3 = X.make_ring(sgn, crys[2], dat, E3); pas3 = X.ring_to_pass(ring3)
+d0 = X.en_data(ugn, cryp[3])                    # the fork branch: same signing key, another messaging key
+ring0 = X.make_ring(sgn, crys[3], dat, E0); pas0 = X.ring_to_pass(ring0)
+assert pas0 == X.make_pass(ugn, cryp[3], dat, E0) and X.fig(ugn, dat) == who
 assert pas1 == X.make_pass(ugn, cryp[0], dat, E1) and pas3 == X.make_pass(ugn, cryp[2], dat, E3)
 assert X.split_pass(pas1) == (ugn, cryp[0], dat, E1)
 
@@ -69,6 +73,7 @@ def body(pid, author, text, parent=None, cc=0, edited=False, stale=False, handle
 T_SPAWN = X.event_text("spawn", nym, d1)
 T_REKEY = X.event_text("rekey", nym, d2)
 T_BREACH = X.event_text("breach", nym, d3)
+T_SPAWN_EARLY = X.event_text("spawn", nym, d0)
 T_SPAWN_1NL = "%spawn\n" + nym + "\n" + d1          # the single-newline layout: still valid (SPEC 3.3)
 assert T_SPAWN == "%spawn\n\n" + nym + "\n\n" + d1 and X.parse_event(T_SPAWN) == X.parse_event(T_SPAWN_1NL) != None
 TOMB = {"__typename": "TweetTombstone", "tombstone": {"text": {"entities": [], "rtl": False,
@@ -77,6 +82,7 @@ FX = {
   "root":          body(R, AUTH, "groundwire", cc=1),
   "spawn":         body(E1, AUTH, T_SPAWN, parent=R, cc=0),
   "spawn-replied": body(E1, AUTH, T_SPAWN, parent=R, cc=1),
+  "spawn-early":   body(E0, AUTH, T_SPAWN_EARLY, parent=R, cc=0),
   "rekey":         body(E2, AUTH, T_REKEY, parent=E1, cc=1),
   "breach":        body(E3, AUTH, T_BREACH, parent=E2, cc=0),
   "tombstone":     TOMB,
@@ -95,7 +101,7 @@ def show(res):
             "rift": v["rift"], "fief": (None if v["fief"] is None else {"ip": v["fief"][0], "port": v["fief"][1]}),
             "sponsor": (None if v["sponsor"] is None else patp(v["sponsor"])), "author": str(v["author"]),
             "handle": v["handle"], "name": v["name"], "root": str(v["root"]), "tip": str(v["tip"]),
-            "chain": [str(c) for c in v["chain"]], "replies": v["replies"], "until": v["until"]}
+            "chain": [str(c) for c in v["chain"]], "replies": v["replies"], "until": v["until"], "created": v["created"]}
 def jp(q):
     q = dict(q); 
     for f in ("id", "author"): q[f] = str(q[f])
@@ -114,7 +120,13 @@ r1 = scen("life1-claim-ok", c1, [spawn, root]); assert r1[0] == "ok" and r1[1]["
 r1m = scen("life1-manual-ok", None, [spawn, root]); assert r1m[1]["who"] == who and r1m[1]["pas"] == pas1
 r3 = scen("life3-claim-ok", c3, [breach, rekey, spawnr, root]); assert r3[1]["life"] == 3 and r3[1]["rift"] == 1
 r3m = scen("life3-manual-ok", None, [breach, rekey, spawnr, root]); assert r3m[1]["pas"] == pas3
-scen("truncated-claim-walk-ok-but-unsettled", c1, [spawnr, root], note="walk is ok at life 1; replies=1, so policy step V8 installs it loose by default and refuses it (unsettled) under strict")
+r = scen("tip-with-replies-ok", c1, [spawnr, root], note="replies are information: anyone can reply on X, so neither the walk nor the policy reads the count")
+assert r[0] == "ok" and r[1]["replies"] == 1 and dict(r[1], replies=0) == r1[1]
+c0 = (who, pas0); early = P("spawn-early")
+r0 = scen("fork-early-claim-ok", c0, [early, root], note="a second %spawn reply to the same root with the same signing key: a valid chain of the SAME comet. Which one a verifier follows is the fork rule (SPEC 7.1), not the walk")
+assert r0[0] == "ok" and r0[1]["who"] == who and r0[1]["pas"] == pas0 and r0[1]["chain"] == [E0]
+r0m = scen("fork-early-manual-ok", None, [early, root]); assert r0m[1] == r0[1]
+scen("fork-early-claim-against-late-tip", c0, [spawn, root], note="the claim names the early branch; the late branch's post is not its tip")
 scen("foreign-author", None, [P("foreign"), root])
 scen("edited-spawn", c1, [P("edited"), root])
 scen("wrong-nym", c1, [P("spawn", text=X.event_text("spawn", ".abducts", d1)), root])
@@ -139,8 +151,8 @@ scen("fief-ok", None, [P("spawn", text=X.event_text("spawn", nym, d1f)), root])
 scen("ugn-changed-midchain", c3, [breach, P("rekey", text=X.event_text("rekey", nym, X.en_data(X.seed_pub(seed("other")), cryp[1]))), spawnr, root])
 scen("link-broken", c3, [breach, spawnr, root])
 # --- added after verification: every flaw tag, the order of checks, the proof's field sources
-def mk(pid, text, parent, author=AUTH, handle="alice", name="Alice", edited=False, replies=0, until=1796036723000):
-    return dict(id=pid, author=author, handle=handle, name=name, text=text, parent=parent, edited=edited, replies=replies, until=until, created="c")
+def mk(pid, text, parent, author=AUTH, handle="alice", name="Alice", edited=False, replies=0, until=1796036723000, created="c"):
+    return dict(id=pid, author=author, handle=handle, name=name, text=text, parent=parent, edited=edited, replies=replies, until=until, created=created)
 ev = lambda op, data=None, n=None: X.event_text(op, n or nym, data or d1)
 sp = lambda **k: mk(E1, T_SPAWN, R, **k)
 rt = lambda **k: mk(R, "groundwire", None, **dict(dict(replies=1), **k))
@@ -152,6 +164,10 @@ r = scen("proof-handle-name-from-root", None, [sp(handle="tiph", name="TipN"), r
 r = scen("proof-until-max-is-root", None, [sp(until=5), rt(until=9)], note="until is the maximum over every post, the root included"); assert r[1]["until"] == 9
 r = scen("proof-until-max-is-tip", None, [sp(until=9), rt(until=5)]); assert r[1]["until"] == 9
 r = scen("proof-replies-from-tip", c1, [sp(replies=0), rt(replies=7)], note="replies is the TIP's count"); assert r[1]["replies"] == 0
+r = scen("proof-created-from-root", None, [sp(created="tipc"), rt(created="rootc")], note="created in the proof is the ROOT post's"); assert r[1]["created"] == "rootc"
+rz = scen("proof-replies-zero", c1, [sp(replies=0), rt()])
+r = scen("proof-replies-change-nothing-else", c1, [sp(replies=4242), rt()], note="a tip with any number of replies gives the same proof, the count aside")
+assert r[0] == "ok" and r[1]["replies"] == 4242 and dict(r[1], replies=0) == rz[1]
 scen("no-posts-claim", c1, [], note="W0 comes before every claim check")
 scen("no-posts", None, [])
 scen("count-before-claim-flaw", (who, 5), [], note="W0 (count) precedes check-claim (pass)")
@@ -204,6 +220,40 @@ r = scen("spawn-crlf-blank-lines-ok", c1, [P("spawn", text=T_SPAWN.replace("\n",
 got = {s["expect"]["value"] for s in SC if s["expect"]["result"] == "flaw"}
 ALLFLAWS = set("count pass dat kelvin name xtr nym event-id author edited link no-event root-text root-id text ugn cry fief order op".split())
 assert got == ALLFLAWS, (ALLFLAWS - got, got - ALLFLAWS)
+
+# the fork rule (SPEC 7.1): how a shown event chain stands to the pinned one
+FORK = [{"name": nm, "pin": [str(i) for i in a], "shown": [str(i) for i in b], "expect": X.relate(a, b)} for nm, a, b in [
+  ("a-identical", [E1, E2, E3], [E1, E2, E3]),
+  ("a-identical-life-1", [E1], [E1]),
+  ("b-pin-is-prefix", [E1], [E1, E2, E3]),
+  ("b-pin-is-prefix-by-one", [E1, E2], [E1, E2, E3]),
+  ("c-shown-is-prefix", [E1, E2, E3], [E1]),
+  ("c-shown-is-prefix-by-one", [E1, E2, E3], [E1, E2]),
+  ("d-fork-at-event-1-shown-earlier-wins", [E1], [E0]),
+  ("d-fork-at-event-1-shown-later-loses", [E0], [E1]),
+  ("d-fork-at-event-2-shown-earlier-wins", [E1, E3], [E1, E2]),
+  ("d-fork-at-event-2-shown-later-loses", [E1, E2], [E1, E3]),
+  ("d-fork-at-event-3-shown-earlier-wins", [E0, E1, E3], [E0, E1, E2]),
+  ("d-winner-shorter-than-loser", [E1, E2, E3], [E0]),
+  ("d-loser-longer-than-winner", [E0], [E1, E2, E3]),
+  ("d-winner-shorter-fork-at-event-2", [E1, E3, EF], [E1, E2]),
+  ("d-only-the-first-difference-counts-wins", [E1, E2, EF], [E1, E1 + 1, EF + 5]),
+  ("d-only-the-first-difference-counts-loses", [E1, E2, EF], [E1, E3, E3 + 1]),
+  ("d-ids-compare-as-numbers-loses", [9], [10]),
+  ("d-ids-compare-as-numbers-wins", [10], [9]),
+  ("d-max-id-wins", [X.MAX_ID], [X.MAX_ID - 1]),
+  ("empty-pin-empty-shown", [], []),
+  ("empty-pin", [], [E1]),
+  ("empty-shown", [E1], []),
+]]
+want = {"a": "same", "b": "ahead", "c": "behind"}
+for f in FORK:
+    if f["name"][:2] in ("a-", "b-", "c-"): assert f["expect"] == want[f["name"][0]], f
+    if "wins" in f["name"] or "winner-shorter" in f["name"]: assert f["expect"] == "win", f
+    if "loses" in f["name"] or "loser-longer" in f["name"]: assert f["expect"] == "lose", f
+assert {f["expect"] for f in FORK} == {"same", "ahead", "behind", "win", "lose"}
+assert all(X.relate([int(i) for i in f["shown"]], [int(i) for i in f["pin"]]) ==
+           {"same": "same", "ahead": "behind", "behind": "ahead", "win": "lose", "lose": "win"}[f["expect"]] for f in FORK)
 
 # fetch classification
 NOBODY = object()
@@ -348,7 +398,7 @@ CURVE = [{"name": nm, "ugn": hx(v), "on_curve": X.on_curve(v), "fig": (None if X
   ("base point", X.enc(X.B)), ("y = p+3 (non-canonical, a point mod p)", X.p + 3)]]
 assert [c["on_curve"] for c in CURVE] == [False, False, False, False, True, True] + [False] * 10 + [True, False], [c["on_curve"] for c in CURVE]
 out = {
-  "about": "%x v1 shared test vectors. Generated by design/ref/gen.py from design/ref/xref.py; every entry is reproduced by the reference Hoon under `urbit eval` (design/ref/mkcheck.py writes design/ref/check.hoon). fetch entries: body is a UTF-8 string, or null when the response had no body; when body_repeat {byte,count} is present the body is that byte repeated count times; expect is [class, why] and for a post expect_post holds every field. All key material here is TEST-ONLY.",
+  "about": "%x v1 shared test vectors. Generated by design/ref/gen.py from design/ref/xref.py; every entry is reproduced by the reference Hoon under `urbit eval` (design/ref/mkcheck.py writes design/ref/check.hoon). fork entries: pin and shown are event-id chains (event 1 first) of one comet, expect is how the shown chain stands to the pinned one (SPEC 7.1). fetch entries: body is a UTF-8 string, or null when the response had no body; when body_repeat {byte,count} is present the body is that byte repeated count times; expect is [class, why] and for a post expect_post holds every field. All key material here is TEST-ONLY.",
   "constants": {"dom": "x", "kelvin": 1, "max_id": str(X.MAX_ID), "max_events": X.MAX_EVENTS, "max_pass_bytes": X.MAX_PASS_BYTES,
                 "max_text_bytes": X.MAX_TEXT, "max_body_bytes": X.MAX_BODY, "canary_id": "20", "data_len": {"no_fief": 88, "fief": 96},
                 "max_until_digits": 13, "max_typename_bytes": 32, "max_handle_bytes": 64, "max_name_bytes": 256, "max_created_bytes": 32,
@@ -357,7 +407,7 @@ out = {
   "dat": DAT, "dat_reject": DATBAD, "dat_foreign_kelvin": {"dat": hx(X.make_dat(2, R)), "kelvin": 2, "id": str(R)},
   "base62": B62V, "data": DATA, "data_reject": DATABAD, "parse_id": IDS, "tokens": TOK, "has_groundwire": GW, "on_curve": CURVE,
   "identity": {
-    "note": "deterministic test identity. Each seed atom is (shax 'label'): the sha256 digest of the ASCII label, digest bytes little-endian. sgn label 'xgw-vector-sgn-%d'; cry labels 'xgw-vector-cry-1' .. '-3'. ugn = pub:(luck:ed sgn-seed), cry = pub:(luck:ed cry-seed). ring and feed: SPEC 4.1." % n,
+    "note": "deterministic test identity. Each seed atom is (shax 'label'): the sha256 digest of the ASCII label, digest bytes little-endian. sgn label 'xgw-vector-sgn-%d'; cry labels 'xgw-vector-cry-1' .. '-4' (the fourth is the fork branch's). ugn = pub:(luck:ed sgn-seed), cry = pub:(luck:ed cry-seed). ring and feed: SPEC 4.1." % n,
     "root_id": str(R), "dat": hx(dat), "sgn_seed": hx(sgn), "ugn": hx(ugn),
     "who": patp(who), "who_hex": hx(who), "nym": nym,
     "life1": {"tip": str(E1), "cry_seed": hx(crys[0]), "cry": hx(cryp[0]), "ring": hx(ring1), "pass": hx(pas1), "pass_bytes": (pas1.bit_length() + 7)//8,
@@ -366,10 +416,15 @@ out = {
     "life3": {"tip": str(E3), "chain": [str(E1), str(E2), str(E3)], "cry_seed": hx(crys[2]), "cry": hx(cryp[2]), "ring": hx(ring3), "pass": hx(pas3),
               "pass_bytes": (pas3.bit_length() + 7)//8, "rekey_text": T_REKEY, "breach_text": T_BREACH,
               "feed": feed(who, 1, 3, ring3), "feed_life": 3, "feed_rift": 1},
+    "fork": {"note": "a second %spawn reply to the root, posted EARLIER (a lower id) than life1's, with the same signing key and another messaging key: the same comet, another chain. The fork rule (SPEC 7.1) makes this branch the canonical one.",
+             "tip": str(E0), "chain": [str(E0)], "cry_seed": hx(crys[3]), "cry": hx(cryp[3]), "ring": hx(ring0), "pass": hx(pas0),
+             "pass_bytes": (pas0.bit_length() + 7)//8, "data": d0, "spawn_text": T_SPAWN_EARLY,
+             "feed": feed(who, 0, 1, ring0), "feed_life": 1, "feed_rift": 0},
+    "point_fork": {"rift": 0, "life": 1, "keys": {"1": {"crypto_suite": 2, "pass": hx(pas0)}}, "sponsor": None, "fief": None},
     "point_life1": {"rift": 0, "life": 1, "keys": {"1": {"crypto_suite": 2, "pass": hx(pas1)}}, "sponsor": None, "fief": None},
     "point_life3": {"rift": 1, "life": 3, "keys": {"3": {"crypto_suite": 2, "pass": hx(pas3)}}, "sponsor": patp(who), "fief": {"if": "203.0.113.7", "port": 31337}},
   },
-  "fixtures": FX, "walk": SC, "fetch": FETCH,
+  "fixtures": FX, "walk": SC, "fork": FORK, "fetch": FETCH,
 }
 def _dump_vectors(): return json.dumps(out, indent=1, ensure_ascii=False)
 def _dump_fixture(v): return json.dumps(v, separators=(",", ":"), ensure_ascii=False)

@@ -3,8 +3,9 @@
 Status: normative for %x **kelvin 1**. Target: the Groundwire RELEASE kernel (zuse 408; urbit `origin/gw/release`
 d59b63d). PR #71/#72 are not assumed. Companion files: `CONTRACT.md` (what to build), `vectors.json` (shared test
 vectors, reproduced in both Python and Hoon), `fixtures/*.json` (mock X posts), `ref/` (reference code that produced
-and cross-checked the vectors: 270 of 270 checks pass under `urbit eval`). Appendix B lists what a second round of
-verification changed; Appendix C lists the review points that were not adopted, and why.
+and cross-checked the vectors under `urbit eval`). Appendix B lists what a second round of
+verification changed; Appendix C lists the review points that were not adopted, and why; Appendix E records the
+decision that removed the "settled tip" rule and added the fork rule (7.1).
 
 Words: MUST / MUST NOT / SHOULD are normative. "Silence" means: no fact is given to Jael, the failure is recorded
 locally. Every number in this document is a v1 constant.
@@ -19,6 +20,9 @@ locally. Every number in this document is a v1 constant.
 - The comet carries the id of its newest event post (the **tip**) in `xtr`. A verifier fetches the tip by id, then
   each parent, until it reaches the root; it rebuilds the pass from what it fetched and requires it to be
   bit-identical to the pass Ames forwarded.
+- Anyone on X can reply to any post, so the thread is never expected to be free of other replies: a reply by
+  another account is never a candidate, and no reply count decides anything. If the AUTHOR posted two valid event
+  replies to the same post (a **fork**), the EARLIER one - the lower post id - is the canonical child (7.1).
 - The agent `%x` on desk `%x` is the Jael domain verifier for domain `%x`. It gives Jael positive verdicts and,
   rarely, stale notices. It never gives a negative verdict and never gives chain udiffs.
 - Trust root: X, its CDN and the web PKI. Nothing on X is signed. Two credentials exist: the ring (signing seed) and
@@ -85,8 +89,10 @@ Event `i` (`i >= 1`) is a post by the SAME numeric author (`user.id_str` of each
 than its parent. Posts by other authors are not candidates at all. At most **32** events per chain (so at most 31 key
 changes in an identity's life).
 
-"First reply" is NOT a validity rule (it cannot be proven by id). Any same-author reply chain that satisfies this
-section is a valid chain; conflicts between chains are handled by the pin and the floor (section 7).
+A post may have any number of other replies, by anyone, the author included: they are never fetched and never
+matter. "First reply" is NOT a validity rule (it cannot be proven by id: a reader by id cannot list the replies of
+a post). Any same-author reply chain that satisfies this section is a VALID chain. When a verifier is shown two
+valid chains of one comet, the fork rule of 7.1 says which one it follows.
 
 ### 3.3 Event text
 Tokenization of `text` (exact):
@@ -109,7 +115,8 @@ on whitespace RUNS, so `<op> LF <nym> LF <data>` (what earlier tooling wrote), C
 give the same three tokens and the same event.
 
 `life` = number of events. `rift` = number of `%breach` events. `cry` and fief are those of the LAST event: every
-event restates the full current state, and an event without a fief removes it.
+event restates the full current state, and an event without a fief removes it from the thread's state. (A
+verifier whose Jael already holds a fief for the comet cannot withdraw it on the release: 6.4.)
 
 ### 3.4 `<data>`
 Byte layout (byte 0 first):
@@ -198,7 +205,7 @@ the URL is built from an atom, never from text. The endpoint is X's embed backen
 Relied-on fields (a missing or mistyped one is `%junk`): `__typename` (string, at most 32 bytes); `id_str`;
 `user.id_str` (a canonical id like any other); `text` (a string); `in_reply_to_status_id_str` (absent or null =
 top-level; else a canonical id); `isEdited` and `isStaleEdit` (booleans); `edit_control.edit_tweet_ids` (array of
-strings); `conversation_count` (JSON number, plain non-negative integer of at most 10 digits).
+strings).
 Ids are 1..19 digits, no leading zero, value `1..2^63-1`.
 
 **A `text` longer than 2,048 bytes is a `%post` whose text is the empty string** — never `%junk`. The claimant
@@ -207,7 +214,9 @@ post must never look like an endpoint fault. The empty text then fails the walk 
 
 Optional fields, display or scheduling only; a missing, mistyped or over-long value is the default, never `%junk`:
 `edit_control.editable_until_msecs` (a string of 1..13 digits with no leading zero, or `"0"`; anything else is 0),
-`user.screen_name` (at most 64 bytes, else empty), `user.name` (256), `created_at` (32).
+`user.screen_name` (at most 64 bytes, else empty), `user.name` (256), `created_at` (32), and
+`conversation_count` (a JSON number that is a plain non-negative integer of at most 10 digits; anything else is 0).
+**The reply count is information only**: it is stored and shown, and NO rule reads it (Appendix E).
 
 ### 5.3 Edits
 A post is **unedited** iff `isEdited == false` and `isStaleEdit == false` and `edit_tweet_ids == [id_str]`. An edited
@@ -239,7 +248,7 @@ latest `editable_until_msecs` in it (section 8). That value only ever brings a r
 Inputs: either a **claim** `[who pass]` (from a `%jael-writ`, a recheck, a refresh, or our own pass) or a bare
 **tip id** (operator add-by-URL). Every job has a **source**: `%packet` (every `%jael-writ`, with no exception),
 `%manual` (operator add or recheck), `%refresh` (the schedule), `%own` (our own chain).
-All steps are in `lib/x-verify` (`check-claim`, `walk`) and `lib/x-core` (`admit`, `settle`).
+All steps are in `lib/x-verify` (`check-claim`, `walk`, `relate`) and `lib/x-core` (`admit`, `settle`).
 Outcomes: POSITIVE (a `%verdict` fact with a point), NO-OP, SILENCE (+ local record), STALE (`%stale-notice`).
 There is no negative outcome.
 
@@ -294,15 +303,16 @@ flaw (`vectors.json` `walk` produces every one of the 20 flaw tags).
 
 With a claim, W1+W7+W10+W11+W12 make the rebuilt pass equal the forwarded one bit for bit (dat and xtr were fixed by
 A4/W1/W7, `ugn` by W11, `cry` by W12). The proof carries: `who`; `pass`; `nym`; the point (6.4); the author id;
-**the handle and display name of the ROOT post as fetched**; root id; tip id; the event ids (event 1 first); the
-**tip's** reply count; and `until` = the **largest** `editable_until_msecs` over every post in hand, the root
-included.
+**the handle, display name and `created_at` of the ROOT post as fetched**; root id; tip id; the event ids (event 1
+first: the chain that 7.1 compares); the **tip's** reply count (information only); and `until` = the **largest**
+`editable_until_msecs` over every post in hand, the root included. The walk gives the same result whatever the
+reply counts of the posts are, the proof's own count aside.
 
 A failed job → SILENCE, recorded by source:
 - `%packet`: a negative-cache entry `cold[who] = [until tries why tip]`, back-off `2^min(tries,10)` minutes, ONLY
-  for: a walk flaw, `%gone`, `%unsettled` (`strict` only, 6.3), `%regress`, `%conflict`. `tries` restarts at 1 when the tip differs from
+  for: a walk flaw, `%gone`, `%regress`, `%conflict`. `tries` restarts at 1 when the tip differs from
   the entry's. No entry for anything that is not about this chain: `%unreachable`, any `%junk`, `%busy`, `%halted`,
-  `%full`, `%author-full`, `%unregistered`, `%blocked` (an X outage must not back honest peers off for hours).
+  `%full`, `%author-full`, `%unregistered`, `%blocked`, `%ours` (an X outage must not back honest peers off for hours).
   A packet-sourced failure never changes an existing record.
 - `%manual`: the flaw is reported to the operator (add log, or the record's `why`).
 - `%refresh`: the record's `why`; section 8.
@@ -312,42 +322,30 @@ A failed job → SILENCE, recorded by source:
 
 ### 6.3 Policy (`settle`) — the only place a verdict is built
 Let `F` be our record for `who` (any status), `jl`/`jr` Jael's `/lyfe/who` and `/ryft/who` (unit scries that always
-answer; `/pynt` MUST NOT be used: it blocks on fake ships). `floor-life = max(F.life, jl)`, `floor-rift = max(F.rift, jr)`.
+answer; `/pynt` MUST NOT be used: it blocks on fake ships). When `F` exists, `rel` is how the proof's event-id
+chain stands to `F`'s pinned chain (7.1): `%same`, `%ahead`, `%behind`, `%win` or `%lose`.
 
 | # | case | outcome |
 |---|---|---|
-| V1 | `who == our` | record our own identity; give NOTHING (a verdict would overwrite our own point) |
+| V1 | `who == our` | from the own-ship job (`%own`): record our own identity; give NOTHING (a verdict would overwrite our own point). From any other job (an operator add of a post of our own thread): SILENCE `%ours`, nothing recorded - the own record always describes the pass this ship runs with |
 | V2 | `who` blocked | SILENCE `%blocked` |
-| V3 | `life < floor-life` or `rift < floor-rift` | SILENCE `%regress` (a lower life is a silent key rollback in Jael) |
-| V4 | `life == floor-life`, `F` exists, `pass != F.pass` | SILENCE `%conflict`; remember the tip as `rival`. A different key at the same life is never installed; the owner must post one more event |
-| V5 | `pass == F.pass`, `F` verified, `jl == life` | NO-OP: refresh the record (reset strikes; attested if packet). Never re-give an identical point: each `%full` lifts an operator's manual snub and resets qos |
-| V6 | otherwise (first install, life increase, or re-install after stale / forget / Jael lost the point) | continue |
+| V3 | a stale claim. `F` exists: `rel == %behind` (the shown chain is a proper prefix of the pinned one). No `F`: `life < jl` or `rift < jr` (Jael's numbers are then the only floor) | SILENCE `%regress` (a lower life on the same chain is a silent key rollback in Jael) |
+| V4 | `rel == %lose`: the shown chain is the LATER branch of a fork (7.1). Also `rel == %same` with a pass other than `F.pass` (X served other content at a pinned id) | SILENCE `%conflict`; for `%lose` remember the shown tip as `rival`. A later branch is never installed, however long it is and whatever its life is |
+| V5 | `pass == F.pass`, `F` verified, `jl == life` | NO-OP: refresh the record (reset strikes; attested if packet; the handle, name, date and reply count shown are updated). Never re-give an identical point: each `%full` lifts an operator's manual snub and resets qos |
+| V6 | otherwise: first install, `rel == %ahead` (newer events on the pinned chain), `rel == %win` (a fork switch, 7.1), or re-install of the pinned chain after stale / forget / Jael lost the point | continue |
 | V7 | only when `F` does not exist (a new record is needed): the table has room (below) | SILENCE `%author-full` or `%full` |
-| V8 | **tip settled**: the tip's `conversation_count == 0`; or the operator accepted it (`accept` on add, or `F` was accepted at this pass); or `pass == F.pass` and `F` is not `loose` (this exact pass was settled when `F` was first verified — a stranger's later reply must not stop a withdrawn identity from coming back) | NOT settled: with `strict` OFF (the default) continue, and the record is marked **`loose`**; with `strict` ON, SILENCE `%unsettled` — fail closed |
-| V9 | registered: a `/writs` subscriber exists | else re-send `%anex`, SILENCE `%unregistered` |
-| V10 | source is not `%packet`, `jr` is known and `rift > jr` | first `%ruin` (10.5), then POSITIVE |
-| V11 | | POSITIVE: `%verdict [%x who `point]`; store the record |
+| V8 | (removed: there is no "settled tip" rule. Appendix E) | |
+| V9 | registered: a `/writs` subscriber exists | else re-send `%anex`, SILENCE `%unregistered`; the record is not changed |
+| V10 | `rel == %win` (any source); or the source is not `%packet`, `jr` is known and `rift > jr` | first `%ruin` (10.5), then POSITIVE |
+| V11 | | POSITIVE: `%verdict [%x who `point]`, the point as given by 6.4 (a fief Jael holds is kept); store the record. On `%win` the record's `rival` is the tip of the chain it replaced |
 
-**Unsettled tips and `strict` (V8).** Anyone on X can reply to anyone's post, so a rule that refuses an unsettled
-tip lets any X user block an identity at every new verifier. The agent therefore has one policy setting, `strict`,
-**OFF by default** (written explicitly at install, changed only by the operator: section 12).
-- `strict` OFF: an unsettled tip does NOT block. The job goes on exactly as if the tip were settled (same verdict,
-  same point, no negative-cache entry) and the record carries `loose = true`: the tip had replies when this pass was
-  accepted and no operator accept was given. The API exposes `loose`; the UI shows the warning "tip has replies; a
-  newer key event may exist" with an "accept" action.
-- `strict` ON: an unsettled tip is SILENCE `%unsettled` (on the packet path with a negative-cache entry that names
-  the tip, so the UI can offer "accept"). The operator's `accept` lets it through.
-- `loose` is set only when a pass is accepted over an unsettled tip. It then stays with that pinned pass: a later
-  refresh that sees a reply count of 0 does not clear it (a reply can be deleted). An operator accept clears it and
-  sets `accepted`: the `accept` action for that ship, or any job run with `accept`. A different pass (a life
-  increase) is judged afresh.
-- Changing the setting changes no existing record and withdraws nothing. Under `strict` ON, a `loose` record that
-  has to be installed again (after `%stale` or `forget`) is not covered by the pinned-pass clause of V8: it needs a
-  tip with no replies, or an accept.
-- What the default gives up is stated in 14.2 to 14.4.
+**Replies decide nothing.** Anyone on X can reply to anyone's post, so a tip with replies under it is the normal
+case, not a warning: it verifies exactly as a tip without. The reply count of the tip is kept on the record and
+shown as information; no step of 6.1, 6.2 or this table reads it. There is no operator "accept" and no policy
+setting about replies.
 
-**Table room (V7).** One X account can back any number of names (one root, many `ugn`; each needs one leaf `%spawn`
-reply, which is settled), so the table is rationed:
+**Table room (V7).** One X account can back any number of names (one root, many `ugn`; each needs one `%spawn`
+reply), so the table is rationed:
 - at most **2,048** records in all, of which at most **1,536** installed from a packet; the other 512 are reserved
   for the operator (`%manual`) and `%own`. An operator recheck of a packet-installed record makes it `%manual`.
 - a packet-sourced job is refused (`%author-full`) when **4** records already carry the same X author id, whatever
@@ -364,20 +362,45 @@ bit-identical to the comet's own.
 - no fief: `fief = ~`, `sponsor = ~`. The peer is reachable only on the lane it was last heard on (it must speak
   first). `sponsor = `who` here would make it unreachable even for acks.
 - Declared sponsors do not exist in v1, so %x can never create a sponsor cycle (a cycle hangs Jael's `+saxo`).
+- **A fief that Jael holds is never withdrawn** (`give-point`). Let `had` be the fief Jael holds for `who`: the
+  entry for `who` in Jael's `/fief` scry (its whole route table; it always answers), read when the verdict is
+  built. If the chain states NO fief and `had` exists, the point GIVEN is the chain's point with `fief = had`
+  and `sponsor = `who``; in every other case (the chain states a fief, the same or another one; or Jael holds
+  none) it is the chain's point unchanged. This holds wherever a verdict is built: newer events, a fork switch,
+  a re-install, a first install on a ship whose Jael still holds a fief from an earlier record.
+  Why: given a point without a fief for a ship whose fief it holds, Jael deletes the fief and gives a `%fief`
+  effect with NO fief; Ames hands it to the runtime, and the release runtime dies on it (`home: bailing out`
+  in `_ames_fief`, which reads the tail of the null fief). Seen live, twice, before this rule existed
+  (`docs/TESTING.md` 9.4): once on a fork switch and once on a plain update, so it is not a fork matter. The
+  event is committed before the effect runs, so the ship comes back holding the new point; the cost was one
+  dead runtime per such event, at every verifier that held the fief.
+  The RECORD keeps what the thread states (no fief), so the UI shows no address while Jael and Ames keep
+  routing to the last stated one. A comet gets its route corrected by stating a fief in a later event (a fief
+  CHANGE is an ordinary `%fief` effect and works). Consequences: 14.6, 14.16.
 
 ---------------------------------------------------------------------------------------------------
-## 7. Pin and floor
-- The first chain accepted for a comet is pinned (pass, tip, event ids). A record is never deleted by a stale notice
-  or by "forget"; it only changes status (`%verified` / `%stale` / `%forgot`). It is the floor for V3/V4.
+## 7. Pin, fork rule and floor
+- The chain accepted for a comet is pinned: its pass, its tip and **its event ids, event 1 first**. A record is
+  never deleted by a stale notice or by "forget"; it only changes status (`%verified` / `%stale` / `%forgot`), and
+  in every status it is the pin that 7.1 compares against.
 - Records are lost only by eviction of a non-verified record when the table is full (6.3), by `|nuke`, or by
-  entering test mode (section 12). Then Jael's `/lyfe` and `/ryft` are the only floor, and they are empty after a
-  stale notice. Stated limitation.
-- A code update MUST NOT lose them: `+on-load` given a state it cannot read CRASHES. Gall then abandons the reload
-  and the running agent keeps its code and state (on the release kernel Clay refuses the whole commit as well:
-  seen live, `docs/TESTING.md`). It never falls back to an empty state (that would silently drop
-  every pin, the blocklist and the floor).
-- Background refresh NEVER installs a different key. A key change for a pinned identity comes only from a
-  `%jael-writ` (Ames checked the signature of the tweaked key) or from an explicit operator add/recheck.
+  entering test mode (section 12). Then Jael's `/lyfe` and `/ryft` are the only floor (V3), and they are empty after
+  a stale notice. Stated limitation.
+- A code update MUST NOT lose them. `+on-load` reads the state of every released version and migrates it; given a
+  state it cannot read it CRASHES. Gall then abandons the reload and the running agent keeps its code and state (on
+  the release kernel Clay refuses the whole commit as well: seen live, `docs/TESTING.md`). It never falls back to
+  an empty state (that would silently drop every pin, the blocklist and the floor).
+  **State 0 → state 1** (the first release → this one): the `strict` setting, the operator accept carried by jobs
+  and queue entries, and the `accepted` / `loose` flags of a record are dropped, with the negative-cache entries
+  whose tag is `%unsettled`. Everything else is kept unchanged: every record with its pass, tip, event ids, life,
+  rift, status, source, `attested`, strikes and `rival`; jobs in flight and the queue; the blocklist; the add log;
+  the bucket; the breaker; the refresh interval; the CSRF token; test mode. A record's `checked` (now: the last
+  time it verified) is its old `checked` when the record carries no failure, else its `first`; `tried` is its old
+  `checked`; the root's `created_at` was not kept and is empty until the next check. After that migration the ship
+  walks its own chain once.
+- Background refresh NEVER installs a different key: it re-walks the pinned pass only. A key change for a pinned
+  identity - newer events, or a fork switch - comes only from a `%jael-writ` (Ames checked the signature of the
+  tweaked key) or from an explicit operator add.
 - `attested` is true only when a `%jael-writ` from Jael carried exactly the pinned pass (`%jael-writ` pokes whose
   `sap.bowl` is not `/jael` are ignored, section 10): the pass was INSTALLED from such a writ, or a later one
   confirmed it (A8, V5). Ames checked that packet's signature against the tweaked key.
@@ -390,6 +413,43 @@ bit-identical to the comet's own.
 - A thread can be valid for a name nobody can sign for (someone copies another comet's `ugn`/`cry` under their own
   root); only `attested` says that somebody holds the signing key.
 
+### 7.1 The fork rule
+A **fork** is two distinct posts that are both by the thread's author (the same numeric author id as the root),
+both direct replies to the SAME parent (the root, or an event), and both valid events of the same comet (3.2 to
+3.4; the same `ugn`, so the same name). **The canonical child is the EARLIER one: the numerically LOWER post id**
+(X ids are time-ordered snowflakes). Everything below a losing child loses with it.
+
+A reply by another account is never an event (W2), so it is never a branch. A reply by the author that is not a
+valid event, or was edited, is not a branch either. Two `%spawn` replies with DIFFERENT signing keys are two
+different comets (two names), not a fork: both can be held.
+
+The verifier applies the rule to what it is shown. For a comet it holds a record of, let `P` be the pinned event
+ids and `S` the event ids of a chain that just verified for the same comet (event 1 first; both chains start at
+the same root, which is in the name). `relate(P, S)` is:
+
+| case | when | result | what the verifier does |
+|---|---|---|---|
+| (a) | `S == P` | `%same` | nothing new: confirm (V5), or give the same point again if Jael lost it (V6) |
+| (b) | `P` is a proper prefix of `S` | `%ahead` | a normal update: newer events (V6) |
+| (c) | `S` is a proper prefix of `P` | `%behind` | a stale claim: ignored (V3, `%regress`) |
+| (d) | they differ first at position `i` (same parent, different child) and `S[i] < P[i]` | `%win` | **the shown chain wins and REPLACES the pin**, even if it is shorter, and even if it carries another key at the same or a lower life or rift (V6, V10, V11) |
+| (d) | they differ first at position `i` and `S[i] > P[i]` | `%lose` | the shown chain loses: ignored (V4, `%conflict`, negative-cached on the packet path), and its tip is remembered as `rival` |
+
+Only the first difference counts. The rule does not depend on the order in which the two chains are shown: loser
+then winner ends with the winner pinned (a switch), winner then loser ends with the winner pinned (the loser is
+ignored). `vectors.json` `fork` has 22 cases, reproduced by `relate` in both implementations.
+
+**A fork switch** (case d, `%win`) is a change of continuity: the earlier branch belongs to another pier with
+another messaging key. The verifier therefore first passes `%ruin` for the ship to Jael and then gives the
+verdict (10.5), from any source, whatever the two lives are; the record keeps its `first`, takes the winner's
+proof, and stores the replaced chain's tip as `rival`. The verdict's point is built by 6.4 like any other: if the
+winning branch states no fief and Jael holds one for the comet, that fief stays.
+
+**Limitation, stated honestly.** A reader by id cannot enumerate the replies of a post. A verifier that has only
+ever been shown the later branch cannot know that an earlier one exists: it follows the later branch. It
+converges as soon as ANY packet or operator add shows it the earlier branch (case d). Until then two verifiers
+can hold different keys for one name. Section 14.5 has the consequences.
+
 ---------------------------------------------------------------------------------------------------
 ## 8. Refresh and withdrawal
 - Each record has a due time: last check + refresh interval (default 24 h, settable 1 h .. 7 d) + up to 1 h of
@@ -397,9 +457,8 @@ bit-identical to the comet's own.
   The edit deadline can only make a re-check earlier, never later. The sweep timer never fires sooner than 1 minute
   after it is armed, and starts at most 4 due records per sweep.
 - A refresh re-walks the pinned pass. Result valid → V5 (or V6..V11 if the record was `%stale` and the chain is valid
-  again: a fresh positive verdict; V8 holds because the pass is the pinned one — except for a `loose` record under
-  `strict`, 6.3). A tip that now has replies is only FLAGGED ("tip has replies": the stored reply count; a refresh
-  never sets `loose` and never clears it); nothing is withdrawn and nothing is fetched forward.
+  again: a fresh positive verdict). The handle, name, date and reply count shown are updated; replies under the
+  tip change nothing else. Nothing is fetched forward: a refresh cannot discover newer events or a fork.
 - **Strike**: a re-walk of the pinned pass of a `%verified` record, by a job that is NOT packet-sourced (a refresh,
   an operator recheck), that (a) hits `%gone` and a canary fetch of post id 20 made right after it returns `%post`,
   or (b) finds a post `%edited`. No other result is a strike (`{}`, 4xx, 5xx, timeouts, junk, or any other flaw: a
@@ -422,17 +481,18 @@ receiver's current life; sendkeys goes through the numeric star, which does not 
 1. The operator pastes the URL of the NEWEST event post of the peer's thread (for a new comet: its `%spawn` reply).
    The UI/tool extracts the digits only; the handle in the URL is never used.
 2. Job with a bare tip id: walk tip → root with no claim (6.2), deriving `who` and the pass from X alone (W16).
-3. Same policy as 6.3. If the tip has replies: with `strict` off (the default) the peer is installed and flagged
-   `loose`; the UI shows the warning, the thread link and an "accept" action, for an operator who has looked at the
-   replies on X. With `strict` on the result is `%unsettled` and the UI offers "accept anyway" (re-add with
-   `accept`).
+3. Same policy as 6.3, the fork rule included. Replies under the tip change nothing. If this ship already holds
+   that comet: the same chain is confirmed; a chain with newer events is installed; an older event of the pinned
+   chain is refused (`%regress`); the later branch of a fork is refused (`%conflict`); the earlier branch of a fork
+   REPLACES the pinned chain (7.1). The UI reports which of these happened.
 4. The record is "added by operator (X-only trust)". On release it does NOT become attested when the peer later
    sends packets at the same life (section 7): Ames, knowing the peer, drops its attestation. It becomes attested at
    the peer's next life, or if the peer's own attestation reached this ship BEFORE the operator added it.
 5. A can then message B if B has a fief; B verifies A from A's attestation packet. B must run %x.
 
-Add-by-URL trusts X alone: whoever controls the X account (or a lying CDN) can make an operator who re-adds install a
-new `cry` at a higher life. The packet path cannot be driven that way.
+Add-by-URL trusts X alone: whoever controls the X account (or a lying CDN) can make an operator who adds a URL
+install a new `cry` - at a higher life (newer events), or at ANY life through an earlier branch of a fork (7.1).
+The packet path cannot be driven that way without the ring.
 
 ---------------------------------------------------------------------------------------------------
 ## 10. Jael contract (exact nouns)
@@ -453,7 +513,56 @@ Agent `%x`, desk `%x`, path `/writs` (permanent).
    `sap.bowl == /jael` and `dom == %x`. Every accepted `%jael-writ` is source `%packet`: there is no way for a writ
    to be treated as an operator action (operators use `%add` and `%recheck`). Unknown provenance fails closed.
 4. `%verdict`: `[%give %fact ~[/writs] %verdict !>(`verdict`[%x who `point])]`. `res` is never `~`.
-5. `%ruin`, only in case V10: `[%pass /ruin %arvo %j %ruin (silt ~[who])]`, emitted before the verdict.
+5. `%ruin`, only in case V10 (a fork switch from any source, or a rift increase that did not come from a packet):
+   `[%pass /ruin %arvo %j %ruin (silt ~[who])]`, emitted in the same event as the verdict and before it.
+   **The card sequence of a fork switch is exactly two cards, in this order:**
+   1. `[%pass /ruin %arvo %j %ruin (silt ~[who])]`
+   2. `[%give %fact ~[/writs] %verdict !>(`verdict`[%x who `point])]`, `point` being the WINNING chain's point as
+      6.4 gives it (its keys, life and rift always; its fief, or - when it states none and Jael holds one - the
+      held fief with `sponsor = `who``).
+
+   Why this leaves Jael and Ames with the winning point even when its life or rift is equal to or lower than what
+   they hold (release kernel, `origin/gw/release` d59b63d; line numbers of `sys/vane/jael.hoon`, `ames.hoon`,
+   `gall.hoon`):
+   - Jael stores a verdict's point with no comparison at all: `+take` on a `%verdict` (jael 947-969) calls
+     `public-keys:feel` with `[%full (my [ship point] ~)]`, which replaces the whole stored point
+     (`(~(uni by pos.zim) points)`, jael 1361). The only rift test there (jael 1381) signals a breach when the
+     rift goes UP; a lower or equal one is stored silently. So after card 2 Jael's `/lyfe` and `/ryft` are the
+     winner's.
+   - Ames hears the verdict as `[%sybl %full ..]` (jael 969) and, if it tracks the ship, as `%public-keys %full`
+     (jael 1397). Both reach `+on-publ-full` (ames 12461), which calls `+sy-put-ship` (ames 13310): it sets
+     `life`, `rift`, `public-keys`, `pass` and `symmetric-key` of the peer from the point unconditionally
+     (ames 13339-13343). So Ames ends with the winner's key at the winner's life.
+   - A verdict alone would leave the peer's message flows (bones, sequence numbers) in place under a new key, and
+     the winning branch is another pier that never saw them. `%ruin` (jael 788-799) gives
+     `%public-keys %breach` for the ship to EVERY subscriber duct: Ames `+on-publ-breach` (ames 12223) drops all
+     state of a `%known` peer except its pki data (ames 12272) and cancels its timers; Gall `+mo-breach`
+     (gall 463) drops the subscriptions to and from it. For a ship Ames holds as `%alien` or not at all it is a
+     no-op.
+   - The order within the event does not matter for the end state: a breach keeps the pki data and wipes the
+     rest, a `%full` rewrites the pki data and keeps the rest; `%ruin` is emitted first so that no packet is
+     sent on an old flow with the new key in between.
+   - `%stale-notice` followed by `%verdict` is NOT used for a switch: Jael honours a stale notice only for a ship
+     in its `hep` set (jael 999) and tells only Ames (`%sybl %stale`), not Gall, so subscriptions would dangle.
+   - After the switch the losing pier's attestation (at any life above the winner's) is still forwarded by Ames
+     (ames 5768, 5793: its life is higher than the one now known) and is refused by V4, negative-cached.
+
+   **Observed** on a fake ship booted from the release pill (`docs/TESTING.md` 9.3, 9.4), the nouns read back
+   from Jael (`/lyfe`, `/puby/<who>/<life>`, `/fief`) and from Ames (its peer state for `who`):
+   - by operator add, pinned life 3 / rift 1 with a fief → winner life 1 / rift 0: Jael's `/lyfe` is `[~ 1]`,
+     `/puby/<who>/1` is the winner's pass, `/puby/<who>/3` is `~`; Ames holds life 1, rift 0 and the winner's
+     pass. So a LOWER life and a LOWER rift are installed by these two cards;
+   - by a `%writ` task through Jael (the packet path), pinned life 3 / rift 1 → winner life 2 / rift 0, and
+     pinned life 4 → winner life 4 with another key: the same, at a lower and at an EQUAL life;
+   - the later branch shown again (by URL, by packet, in its longer and its shorter form): nothing is given,
+     Jael and Ames are unchanged, the packet-path claim is negative-cached `%conflict`.
+   The first of these switches DROPPED a fief and killed the runtime; 6.4 exists because of it. With 6.4 the
+   third one (a winner with no fief while Jael held one) leaves Jael and Ames with the winner's key and life
+   and the held fief, and the runtime alive.
+   **NOT observed: what `%ruin` does.** A fake ship's Jael records no `%public-keys` subscriber at all (its
+   `/subscriptions` scry is empty: fake ships are answered with synthetic keys), so there `%ruin` reaches
+   neither Ames nor Gall: the peer's flows were still present after every switch. The flow reset is source
+   reading only until it is run on a ship with real keys (section 14.10).
 6. `%stale-notice`: `[%give %fact ~[/writs] %stale-notice !>(`stale-notice`[%x who])]`.
 7. `%anew-response`: on `%jael-anew` with `dom == %x`, if `our` is a comet whose own pass (Jael `/deed` at life 1,
    else `nol:nu:cric` of `/vein/<life>`) passes `check-claim` for `our`:
@@ -466,9 +575,13 @@ Agent `%x`, desk `%x`, path `/writs` (permanent).
 ## 11. Own ship
 - Acts for itself only if `our` is a comet and its own pass passes `check-claim` (a %gw-btc comet running %x as a
   verifier gives nothing for `our`).
-- On init/load and on the refresh schedule it walks its own chain and shows the result. It compares the thread's
-  life/rift with Jael's `/lyfe/our` and `/ryft/our` and shows an error if they differ, and warns when its own tip has
-  replies ("new peers will flag you; strict ones will not verify you automatically").
+- On init/load and on the refresh schedule it walks its own chain and shows the result: the mnemonym, the X handle
+  and display name, the numeric author id, the root and tip ids, the number of events, life and rift, the fief, the
+  root post's date, the time of the last successful check, and the tip's reply count (information: replies under
+  our own posts are no problem). It compares the thread's life/rift with Jael's `/lyfe/our` and `/ryft/our` and
+  shows an error if they differ.
+- The own record comes from the own-ship job only (V1) and is not subject to the fork rule: it describes the pass
+  this ship runs with. A ship cannot see by itself that its own thread has an earlier branch (14.5).
 - Key change for a running ship: `%breach` only (new messaging seed, same signing seed, new pier from a feed at
   life+1 / rift+1). The signing key can never rotate on release.
 
@@ -482,13 +595,15 @@ Agent `%x`, desk `%x`, path `/writs` (permanent).
   change is a POST that needs the session, `content-type: application/json` and header `x-csrf-token` equal to a
   128-bit token served only in the authenticated state GET (Eyre's cookie has no SameSite attribute). The HTTP
   handler never asserts on `src`; it answers 401/403.
-- Settings, operator only (a `%noun` poke or the UI): the refresh interval (section 8) and `strict` (6.3 V8).
-  `strict` is OFF unless the operator turns it on. `+on-init` MUST write OFF explicitly: the default value of a Hoon
-  loobean is YES, so a state built from the mold's default would be strict.
+- Settings, operator only (a `%noun` poke or the UI): the refresh interval (section 8). There is no other
+  setting. `+on-init` and the state migration write every field of the state explicitly: no value comes from a
+  mold's default (the default of a Hoon loobean is YES).
+- Operator actions: `%add` (a tip id), `%recheck`, `%forget`, `%block`, `%unblock`, `%refresh`, `%api-base`.
 - X strings are hostile: rendered with `textContent` only; strict CSP; `referrer-policy: no-referrer`; no remote
   images; links to x.com use `rel="noopener noreferrer"`.
-- Stored from X: ids, numeric author id, handle and display name (refreshed), reply count, edit deadline. No post
-  text is persisted; no X content is sent to other ships.
+- Stored from X, per record: ids, numeric author id, the root post's handle, display name and `created_at`
+  (refreshed at every successful check; at most 64 / 256 / 32 bytes, else empty), the tip's reply count, the edit
+  deadline. No post text is persisted; no X content is sent to other ships.
 - Test mode: a `%api-base` poke points fetches at a loopback mock (`http://127.0.0.1:<port>` or
   `http://localhost:<port>` only; at most 128 bytes). It is one-way (leaving it needs `|nuke`), withdraws and clears
   everything held, allows 127/8 fiefs, and shows a permanent banner.
@@ -507,7 +622,7 @@ Agent `%x`, desk `%x`, path `/writs` (permanent).
 | `__typename` | 32 bytes (longer = `%junk %no-typename`) |
 | handle / name / created | 64 / 256 / 32 bytes (longer = empty) |
 | `editable_until_msecs` | 1..13 digits, no leading zero (else 0) |
-| `conversation_count` | plain integer, at most 10 digits |
+| `conversation_count` | plain integer, at most 10 digits (else 0); information only |
 | fetch deadline / attempts | 30 s / 3 (the canary: 1). Python tooling uses the same 30 s |
 | jobs / packet jobs | 4 / 2 |
 | queue / packet entries in it | 64 / 32 |
@@ -517,7 +632,6 @@ Agent `%x`, desk `%x`, path `/writs` (permanent).
 | cold / blocklist / add log | 1,024 / 1,024 / 32 |
 | cold back-off | `2^min(tries,10)` minutes, per (ship, tip) |
 | refresh | 24 h default (1 h .. 7 d) + jitter under 1 h; 4 due identities per sweep; timer at least 1 min ahead |
-| `strict` (V8 fails closed) | OFF by default; operator setting |
 | strikes | at least 1 h apart |
 | stale notice | 3 strikes, first at least 24 h old, canary healthy |
 | edit slack | 2 min after `editable_until_msecs` |
@@ -531,36 +645,58 @@ Agent `%x`, desk `%x`, path `/writs` (permanent).
    scraping. X can block or change it at any time; then nothing new verifies (fail closed) and the breaker stops
    withdrawals. X, its CDN or a TLS MITM can deny any identity, and can impersonate on the add-by-URL path.
 2. **A leaked ring cannot be repaired.** The tweaked signing key is the name. `%rekey`/`%breach` rotate only `cry`.
-   Whoever holds an old ring can sign attestations forever. A verifier that has the newer chain refuses them (A7/V3).
-   At a FRESH verifier the old tip has a reply (the owner's next event), so it is unsettled: with `strict` on it is
-   refused (V8); **with the default, `strict` off, it is installed and flagged `loose`**, and it stays until the
-   owner's current attestation reaches that verifier (the higher life replaces it, V6) or the operator adds the
-   current tip. That window is the price of the default (item 4).
+   Whoever holds an old ring can sign attestations forever. A verifier that has the newer chain refuses them
+   (A7/V3: the old tip is an earlier event of the pinned chain). At a FRESH verifier the old tip verifies by
+   itself - a prefix of a valid chain is a valid chain - so **a fresh verifier can be given the SUPERSEDED key**
+   and keeps it until the owner's current attestation reaches it (newer events replace it, 7.1 case b) or its
+   operator adds the current tip. Nothing seen by id can prevent that (item 3).
    The kill switch is deleting the ROOT post: fresh verifiers stop at once, pinned ones after 3 strikes over 24 h.
    The thief cannot hold a verifier's breaker open to stop those strikes: nothing a packet makes us fetch moves the
    breaker (5.4), and a replayed old tip cannot put the current one in the negative cache (A6).
-3. **A withheld newer event cannot be seen by id.** Only `conversation_count` hints at one. With `strict` off that
-   hint is a warning (`loose`), not a gate. With `strict` on, V8 relies on the count being honest and timely (CDN
-   max-age 60 s). Not verified: its lag, and its behaviour under reply restrictions or hidden replies.
-4. **Replies: a warning by default, a denial under `strict`.** Anyone can make a tip unsettled by replying to it.
-   With `strict` on, new verifiers then need an operator's "accept", or the owner posts a further event: any X user
-   can block an identity at every new verifier, which is why `strict` is off by default. With `strict` off a reply
-   only raises the `loose` warning, and the price is that a fresh verifier cannot tell a stranger's reply from the
-   owner's next event: it can be given a SUPERSEDED key (an old `cry`, or a leaked old ring, item 2) and keeps it
-   until it hears the newer life. It is never given a key the thread did not state. Owners SHOULD restrict replies
-   on event posts. A verifier that already pinned that pass with a settled tip is not affected either way (V8).
-5. **The account holder can equivocate** (two `%spawn` replies, two piers). Self-harm only; verifiers may then
-   disagree about which chain is the comet. Preventing it needs `cry` committed in `dat` (miner change).
+3. **Neither a newer event nor another branch can be seen by id.** A reader by id cannot list the replies of a
+   post. A verifier learns of a newer event, or of an earlier branch of a fork, only when a packet or an operator
+   add shows it one. The reply count is NOT used as a hint: anyone can reply, so it says nothing (Appendix E).
+4. **Replies are not a signal, and not a weapon.** Nothing a stranger posts under any post of a thread can block,
+   delay, flag or change an identity at any verifier: other accounts' replies are never fetched and never count.
+   The price is item 2: a fresh verifier cannot tell that the tip it was shown has a newer event under it, so it
+   can be given a superseded key (an old `cry`, or a leaked old ring) until it hears the newer life. It is never
+   given a key the thread did not state.
+5. **Forks.** The account holder can post two valid event replies to one post (two `%spawn` replies with one
+   signing key, or two key changes under one tip) and run two piers. The fork rule (7.1) names one winner for
+   everybody - the earlier reply - but each verifier applies it only to the branches it has been shown:
+   - a verifier that was only ever shown the LATER branch follows it, and disagrees with the others until any
+     packet or operator add shows it the earlier one. No verifier can detect a fork by itself;
+   - the ship that runs on the losing branch cannot see that it lost: its own record comes from its own pass
+     (V1). Peers that learn of the earlier branch drop it (`%ruin`) and from then on ignore its attestations;
+   - **the rule cannot be driven after the fact**: ids only grow, so a reply posted LATER can never displace a
+     sibling that already exists. Whoever gets hold of the X account later can append events under the tip (that
+     is what controlling the account means, section 9), but cannot fork an existing event away;
+   - **an event cannot be withdrawn by deleting it.** A verifier that pinned a chain keeps it as the pin when its
+     posts are deleted (the record goes `%stale` after 3 strikes over 24 h, and stays the pin). If the owner
+     deletes an event and posts a replacement under the same parent, that replacement has a HIGHER id: verifiers
+     that saw the deleted one refuse it (`%conflict`) for good, while fresh verifiers take it. v1 has no operator
+     override; such a verifier recovers only by losing its records (`|nuke`). Owners MUST NOT delete event posts
+     to "redo" them; the only delete that means something is the root (item 2);
+   - posts are not signed, so on the add-by-URL path a fork needs only the X account, not the ring: an earlier
+     event reply that the account holder (or a thief of the account at that time) posted and left in place wins
+     at every operator who is shown it. The packet path needs the ring for either branch.
+   Preventing forks, instead of resolving them, needs `cry` committed in `dat` (miner change).
 6. **Reachability.** Only ships running %x can verify an %x comet; today's Groundwire sponsor and %gw-btc comets
    cannot hear one at all. A comet with no fief can only speak first, to peers that have a fief and already added it.
-   Two fief-less comets cannot talk. A fief publishes the owner's IP next to their X handle, and peers keep a
-   withdrawn fief until their runtime restarts.
+   Two fief-less comets cannot talk. A fief publishes the owner's IP next to their X handle, and **it cannot be
+   withdrawn**: a verifier whose Jael holds a comet's fief keeps routing to that address when the thread stops
+   stating one (6.4, 14.16), across restarts, until the thread states another fief.
 7. **Stale notices are blunt.** They reset flows on one side; recovery needs the peer to re-attest or a refresh to
    see the chain valid again. A wrong one costs a conversation, never a key.
-8. **Lost records lose the floor** (section 7): eviction of a non-verified record, `|nuke`, test mode.
+8. **Lost records lose the pin** (section 7): eviction of a non-verified record, `|nuke`, test mode. With no
+   record only Jael's `/lyfe` and `/ryft` are a floor (V3). After a `|nuke` Jael still holds the old points, so the
+   earlier branch of a fork is then refused (`%regress`) wherever its life or rift is below what Jael holds, until
+   Jael loses that point.
 9. **Kernel issues outside %x**: Ames allocates alien state and a Jael subscription per junk name; `com:nu:cric`
    bails through `mole` on a hostile mat (also inside Ames); `scap` is nondeterministic on non-points; `+saxo` has no
-   depth bound; suspending or holding desk `%x` makes Jael snub every ship %x vouched for.
+   depth bound; suspending or holding desk `%x` makes Jael snub every ship %x vouched for; the release runtime
+   dies on a `%fief` effect that REMOVES a fief (item 16), which Jael emits for any point without a fief that
+   replaces one with a fief - whoever gives it.
 10. **What has and has not been run on a live ship.** Run on a fake ship booted from the release pill
     (`docs/TESTING.md` has the commands and outputs): `sap.bowl == /jael` for Jael's watch and for its pokes; Jael
     taking a `%verdict` (the point appears under `/lyfe`), a `%ruin` followed by a `%verdict`, and a `%stale-notice`
@@ -571,6 +707,17 @@ Agent `%x`, desk `%x`, path `/writs` (permanent).
     after the kick, queued by Gall, plus the one the repeated `%anex` causes), so every fact is delivered twice until
     the next restart of the subscription; Jael applies the same point twice, which is harmless. On a fake ship
     `/ryft` always answers `[~ 0]`.
+    Run there for the fork-rule change (`docs/TESTING.md` section 9): the state 0 → state 1 migration, by
+    committing this version over the first release's running agent (records, pins, blocklist, add log, bucket,
+    CSRF token, refresh interval and test mode kept; the `%unsettled` cold entry dropped; Jael's watch and points
+    untouched; no `%load-failed`); fork switches by operator add and by a `%writ` through Jael, to a LOWER and to
+    an EQUAL life and a lower rift, read back from Jael (`/lyfe`, `/puby`) and from Ames' peer state; the later
+    branch ignored afterwards; the prefix update, the stale prefix, a foreign author's reply to the tip, two
+    `%spawn` replies with different signing keys held as two comets; a fief change; and both ways of dropping a
+    fief (6.4), which killed the runtime before the rule and do not with it.
+    NOT run, and not runnable on a fake ship: the effect of `%ruin` (10.5: a fake ship's Jael has no
+    `%public-keys` subscriber, so the breach reaches neither Ames nor Gall), and what Ames does with the losing
+    pier's packets afterwards.
     NOT run: anything on a real comet — a `-k` first boot with a loopback lamp stub, the own-ship chain (`/deed`,
     `/vein`), `%anew-response`; Ames promoting an alien on our verdict and two %x comets exchanging packets; what
     `%ruin` then `%verdict` does to Ames flows; a real post in the exact `%spawn` layout, and whether X stores the
@@ -591,6 +738,18 @@ Agent `%x`, desk `%x`, path `/writs` (permanent).
 15. **The bucket is shared.** The packet floor is tested when a job starts; two running packet jobs can still spend
     the bucket down to 0 (up to 33 fetches each). An operator job that then finds it empty ends `%busy` and is
     simply run again.
+16. **A fief, once given, stays (a runtime defect of the release).** The release runtime dies when Arvo tells it
+    that a peer's fief is gone (`home: bailing out`, stack `_ames_ef_fief` → `_ames_fief` → `u3m_bail`: that
+    function of the runtime's Ames driver takes the tail of the fief it was just told is absent; found by the
+    live run, `docs/TESTING.md` 9.4). %x therefore never gives Jael a point that drops a fief Jael holds
+    (6.4): the keys, life and rift change, the route does not. What that costs: a comet whose newer event states
+    no fief - and the winning, fief-less branch of a fork - is still routed to at the old address by every
+    verifier that held it (in a fork that is the LOSING pier's address; it receives packets it cannot read).
+    Such a comet is reached again only once its thread states a fief, so an owner who wants to move MUST state
+    the new address rather than drop the old one. The verifier's UI shows what the thread says (no address).
+    **The first release's agent has no such rule**: a first-release verifier that holds a peer's fief is killed
+    (its runtime exits, once per such event) when that peer's next event drops the fief. Upgrading the agent
+    is the fix on the %x side; the defect itself is in the runtime, and when it is fixed this rule should go.
 
 ---------------------------------------------------------------------------------------------------
 ## 15. Network bootstrap reality
@@ -612,7 +771,10 @@ needs a fief. A useful network needs one well-known %x ship with a fief that eve
 | Fief change without a new event | every event restates the full state; tooling changes it only at breach |
 | `%turf` / IPv6 fiefs | runtime handles `%if` and `%turf` only; DNS adds a resolver dependency |
 | Global post cache, `verb`, threads/spider | state and files with no measured gain |
-| Spawn-equivocation prevention | needs miner changes |
+| Fork prevention (`cry` committed in `dat`) | needs miner changes; v1 resolves forks instead (7.1) |
+| Fork detection (listing the replies of a post) | no by-id endpoint lists replies; a third-party index was cut (above) |
+| An operator override of the fork rule; withdrawing an event by deleting it | the rule must give every verifier the same answer from the posts alone (14.5) |
+| A "settled tip" rule, `strict`, operator accept | anyone can reply on X: a reply count proves nothing and gave strangers a lever (Appendix E) |
 | Automated posting, X API credentials | the human posts; the tool only reads |
 | Service manager, Windows, Intel macOS | no release build / out of scope |
 
@@ -621,7 +783,7 @@ needs a fief. A useful network needs one well-known %x ship with a fief that eve
 A = accepted, R = rejected, M = moot (the feature was cut). Numbers are the critics' summary numbers.
 
 **protocol-security.** M1 A (V8; forward lookup replaced by fail-closed + operator accept, hint cut; fail-closed
-is now the `strict` setting only, Appendix D). M2 A (section 7;
+became the `strict` setting only, Appendix D; V8, `strict` and the accept were then removed, Appendix E). M2 A (section 7;
 floor from the record and Jael `/lyfe` `/ryft`, not `/pynt`). M3 A. M4 A (`settle`). M5 A (W1/W7/W10-W12). M6 M
 (no declared sponsors: self with a fief, else `~`). M7 A. M8 A. M9 A (3 strikes / 24 h / canary). M10 A.
 S11 A. S12 A (xtr = tip). S13 A (`attested`). S14 A. S15 A. S16 A. S17 A except "drop `ugn` from later events": R,
@@ -658,7 +820,7 @@ A = fixed as proposed; A* = fixed, but differently (Appendix C says why).
 fetches, never anything from a packet-sourced job). 2 A* (6.3 table room: 4 per X author, packet share 1,536,
 512 reserved). 3 A (A6 keyed by ship AND tip). 4 A* (section 10: a writ not from Jael is ignored; every writ is
 `%packet`). 5 A (floor at job start; 32 packet entries in the queue). 6 A (6.2: the list of what goes cold).
-7 A (section 8: strikes at least 1 h apart, never from a packet job). 8 A (V8; see Appendix D). 9 A (5.4, CONTRACT `refill`).
+7 A (section 8: strikes at least 1 h apart, never from a packet job). 8 A (V8; see Appendix D and E). 9 A (5.4, CONTRACT `refill`).
 10 A (13 digits; `due = min(..)`). 11 A (2.3: small-order `ugn` refused). 12 A* (section 7: `+on-load` crashes
 instead of resetting). 13 A (section 13 and CONTRACT 2 now list the same bounds; 6.1 has the tags).
 
@@ -708,6 +870,9 @@ Each of these is a part of a verifier's proposed FIX that was not adopted; the d
 
 ---------------------------------------------------------------------------------------------------
 ## Appendix D. Decision after verification: V8 does not block by default
+**SUPERSEDED by Appendix E**: V8, `strict`, `loose` and the operator accept no longer exist. This appendix is kept
+as the record of the intermediate decision; the section numbers it cites are those of that time.
+
 V8 as verified failed closed on every unsettled tip. That lets any X user block an identity at new verifiers with
 one reply, which is not acceptable as the default on a social network. Decision: the agent setting `strict`
 (default OFF) selects the old behaviour; with it off an unsettled tip is accepted and flagged `loose` (6.3). The
@@ -715,3 +880,48 @@ cost is 14.2 and 14.4: a fresh non-strict verifier can be given a superseded key
 The tooling still REQUIRES a settled tip for the user's own new post (`xgw finalize`, `xgw breach finalize`): the
 owner has just posted it, so a reply there means something is wrong. No walk, codec or fetch rule changed and no
 vector changed value (270 of 270 after the change); the policy is tested in `x-core` and in the Python tooling.
+
+---------------------------------------------------------------------------------------------------
+## Appendix E. Decision: no "settled tip"; the fork rule
+Decided by the owner after the first release ran on a real comet.
+
+**What was wrong.** V8 ("the tip is settled when its reply count is 0") treated a reply under the tip as a sign
+that a newer key event might exist. But anyone can reply to any post on X: a thread with no other replies is not
+something the protocol may expect. The count could not tell a stranger's "nice ship" from the owner's next event;
+with `strict` on it let any X user block an identity, with `strict` off it produced a permanent warning
+(`loose`) on healthy identities and an "accept" button whose only honest answer was "I do not know". The tooling
+refused the user's own new post when somebody had replied to it first.
+
+**Removed, everywhere:** rule V8 and the tag `%unsettled`; the agent setting `strict` and the action `%strict`;
+the record flags `loose` and `accepted`; the operator accept (the `accept` argument of `%add`, the action
+`%accept`, the route `POST /apps/x/api/accept`, the UI checkbox and button); every reply-count warning; `xgw
+strict`, `xgw accept`, `xgw add-peer --accept-replies`; the zero-replies requirement of `xgw finalize` and
+`xgw breach finalize`. `conversation_count` is now an OPTIONAL field (5.2): parsed, stored and shown as plain
+information, 0 when X gives no usable count, and read by no rule. That is the one fetch rule that changed: a
+missing or mistyped count used to make the post `%junk`.
+
+**Added: the fork rule (7.1).** What V8 was groping for is a real question - which chain is the comet's when
+there are two - and it has an answer that needs no guess: between two valid event replies by the author to the
+same post, the earlier one (the lower id) is canonical. A verifier keeps the event ids of the chain it accepted
+and compares every later valid chain of that comet against them: identical → confirm; pin is a prefix → update;
+shown is a prefix → stale; a difference → the lower id wins, and if that is the shown chain it REPLACES the pin
+(`%ruin`, then the verdict: 10.5), even at an equal or lower life. The old V4 ("another key at the same life is
+never installed; post one more event") is gone with it: a longer chain no longer beats an earlier branch.
+
+**What it costs**, all in 14.2 to 14.5: a verifier that has seen only the later branch cannot know; a fresh
+verifier can be given a superseded key until it hears the newer life; an event cannot be withdrawn by deleting
+it; our own ship cannot see that it is on the losing branch.
+
+**State.** The first release's state (version 0) is migrated by `+on-load` to version 1 (section 7); nothing else
+is read, and an unreadable state still crashes the load.
+
+**Found by the live run** (`docs/TESTING.md` section 9). The `%ruin`-then-`%verdict` sequence does install a
+point at an equal or lower life and rift in Jael and in Ames, as read. But the first live switch went from a
+branch with a fief to one without, and the release runtime died on the fief removal Jael emitted - and so did a
+plain update whose newer event dropped the fief, with no fork and no `%ruin` in it: a defect the first release
+already had. Hence 6.4's rule (a fief Jael holds is never withdrawn) and 14.16. The half of the sequence that
+could not be shown is `%ruin` itself: a fake ship's Jael has nobody to tell.
+
+**Vectors.** `walk` gained the proof field `created` and the fork-branch scenarios (90 scenarios); `fork` is new
+(22 cases); six `fetch` cases about `conversation_count` changed from `%junk %replies` to a `%post`; a fixture
+`spawn-early` was added. Every vector is reproduced by both implementations (349 checks under `urbit eval`).

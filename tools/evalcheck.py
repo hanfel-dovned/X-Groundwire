@@ -116,13 +116,14 @@ def post(q):
         ud(q["until"]), cord(q["created"]))
 
 
-def proof_expr(who_p, pas, nym, life, rift, fief, sponsor_p, author, handle, name, root, tip, chain, replies, until):
+def proof_expr(who_p, pas, nym, life, rift, fief, sponsor_p, author, handle, name, root, tip, chain, replies, until,
+               created):
     pon = "[%s %s (my [%s [2 %s]] ~) %s %s]" % (
         ud(rift), ud(life), ud(life), ux(pas), unit(sponsor_p),
         "~" if fief is None else "[~ %%if `@if`%s %s]" % (ux(fief[0]), ud(fief[1])))
-    return "[%s %s %s %s %s %s %s %s %s `(list @ud)`~[%s] %s %s]" % (
+    return "[%s %s %s %s %s %s %s %s %s `(list @ud)`~[%s] %s %s %s]" % (
         who_p, ux(pas), cord(nym), pon, ud(author), cord(handle), cord(name), ud(root), ud(tip),
-        " ".join(ud(c) for c in chain), ud(replies), ud(until))
+        " ".join(ud(c) for c in chain), ud(replies), ud(until), cord(created))
 
 
 def vector_checks(V):
@@ -196,9 +197,21 @@ def vector_checks(V):
             f = e["fief"]
             prf = proof_expr(e["who"], e["pass"], e["nym"], e["life"], e["rift"],
                              None if f is None else (f["ip"], f["port"]), e["sponsor"], e["author"], e["handle"],
-                             e["name"], e["root"], e["tip"], e["chain"], e["replies"], e["until"])
+                             e["name"], e["root"], e["tip"], e["chain"], e["replies"], e["until"], e["created"])
             ex = "=([%%& %%& `proof`%s] %s)" % (prf, call)
         t("walk-" + s["name"], ex)
+    def ids(l):
+        return "`(list @ud)`~[%s]" % " ".join(ud(i) for i in l) if l else "`(list @ud)`~"
+    for f in V["fork"]:
+        t("fork-" + f["name"], "=(%%%s (relate %s %s))" % (f["expect"], ids(f["pin"]), ids(f["shown"])))
+    for L in ("fork",):
+        d = I[L]
+        t("id-%s-nol" % L, "=(%s pub:ex:(nol:nu:cric:crypto %s))" % (ux(d["pass"]), ux(d["ring"])))
+        t("id-%s-kfig" % L, "=(%s `@`fig:ex:(com:nu:cric:crypto %s))" % (ux(I["who_hex"]), ux(d["pass"])))
+        t("id-%s-split" % L, "=(`[%s %s %s %s] (split-pass %s))"
+          % (ux(I["ugn"]), ux(d["cry"]), ux(I["dat"]), ud(d["tip"]), ux(d["pass"])))
+        t("id-%s-feed" % L, "=([[%%2 ~] %s %s [[%s %s] ~]] (cue (slav %%uw '%s')))"
+          % (ux(I["who_hex"]), ud(d["feed_rift"]), ud(d["feed_life"]), ux(d["ring"]), d["feed"]))
     for f in V["fetch"]:
         if f["status"] is None:
             continue                                     # transport failure: no HTTP answer to classify
@@ -266,7 +279,7 @@ def check_chain(claim, posts, test, proof, binary=None, timeout=300):
         prf = proof_expr(patp(proof["who"]), proof["pas"], proof["nym"], proof["life"], proof["rift"], proof["fief"],
                          None if proof["sponsor"] is None else patp(proof["sponsor"]), proof["author"],
                          proof["handle"], proof["name"], proof["root"], proof["tip"], proof["chain"],
-                         proof["replies"], proof["until"])
+                         proof["replies"], proof["until"], proof["created"])
         expr = (bundle() + "?:  =([%%& %%& `proof`%s] (walk %s `(list post)`~[%s] nym-of %s))\n"
                 "  %%xgw-agree\n%%xgw-differ\n" % (prf, cla, " ".join(post(q) for q in posts), "&" if test else "|"))
         out = run_eval(binary, expr, timeout)

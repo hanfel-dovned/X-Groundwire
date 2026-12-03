@@ -4,7 +4,9 @@
  *  the page only through textContent (el() below); this file never parses
  *  a string as markup.  Post ids and
  *  author ids are strings and are never turned into numbers; a link to
- *  x.com is built only from a string that is 1..19 decimal digits.
+ *  x.com is built only from a string that is 1..19 decimal digits, or from
+ *  a screen name that is 1..15 characters of [A-Za-z0-9_].
+ *  A field the agent did not send is shown as a dash.
  */
 (function () {
   'use strict';
@@ -24,6 +26,8 @@
   var pending = {};       // action key -> true while a POST is out
   var showP = false;
   var setDirty = false;
+  var nymOf = {};         // @p -> mnemonym, for the lists that carry only a ship
+  var DASH = '\u2014';
 
   try { showP = window.localStorage.getItem('x-show-p') === '1'; } catch (e) { /* no storage */ }
 
@@ -53,7 +57,9 @@
   function obj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
   function isId(v) { return typeof v === 'string' && /^[1-9][0-9]{0,18}$/.test(v); }
   function isShip(v) { return typeof v === 'string' && /^~[a-z-]{3,120}$/.test(v); }
-  function cut(s, n) { s = str(s); return s.length > n ? s.slice(0, n) + '…' : s; }
+  // control characters and bidi overrides are dropped: a name must not reorder the text around it
+  var CTRL = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+  function cut(s, n) { s = str(s).replace(CTRL, ''); return s.length > n ? s.slice(0, n) + '…' : s; }
 
   function postLink(id, label) {
     if (!isId(id)) return el('span', 'id dim', id === null || id === undefined ? 'none' : cut(String(id), 24));
@@ -64,6 +70,29 @@
     a.referrerPolicy = 'no-referrer';
     a.title = 'Open post ' + id + ' on x.com';
     return a;
+  }
+  function isHandle(v) { return typeof v === 'string' && /^[A-Za-z0-9_]{1,15}$/.test(v); }
+  // "@handle", a link to the profile only when the handle is a well-formed screen name
+  function handleNode(handle) {
+    handle = str(handle);
+    if (!handle) return el('span', 'xname dim', DASH);
+    if (!isHandle(handle)) return el('span', 'xname', '@' + cut(handle, 64));
+    var a = el('a', 'xname', '@' + handle);
+    a.href = 'https://x.com/' + handle;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.referrerPolicy = 'no-referrer';
+    a.title = 'Open @' + handle + ' on x.com';
+    return a;
+  }
+  // the descriptive X fields of an identity; the flat fields first, the older nested "x" object second
+  function xOf(i) {
+    var x = obj(i.x);
+    return {
+      handle: str(i.handle) || str(x.handle),
+      name: str(i.name) || str(x.name),
+      author: i.author !== undefined && i.author !== null ? i.author : x.id
+    };
   }
   function userLink(id, label) {
     if (!isId(id)) return el('span', 'id dim', label);
@@ -104,10 +133,10 @@
     'auth': 'not logged in', 'csrf': 'the page token expired; try again', 'content-type': 'bad request type',
     'too-large': 'request too large', 'bad-json': 'the ship could not read the request',
     'bad-id': 'not a valid post id', 'bad-ship': 'not a valid ship name',
-    'unsettled': 'the tip has replies (strict is on)', 'gone': 'the post is gone',
+    'gone': 'the post is gone',
     'unreachable': 'X could not be reached', 'busy': 'fetch budget used up; try again shortly',
     'halted': 'fetching is paused (X endpoint changed or blocked)', 'edited': 'a post in the thread was edited',
-    'regress': 'older than the key already known', 'conflict': 'a different thread for the same key',
+    'regress': 'older than the key already known', 'conflict': 'a competing key post that is later than the one already known; the earlier one wins',
     'blocked': 'blocked', 'full': 'identity table full', 'author-full': 'too many comets for one X account',
     'unregistered': 'not registered with Jael', 'not-comet': 'not a comet', 'ours': 'that is this ship',
     'in-flight': 'already being checked', 'cold': 'refused recently', 'old': 'older than the key already known',
@@ -246,11 +275,9 @@
       msg.textContent = 'That is not a post link from x.com or twitter.com, or a post id.';
       return;
     }
-    var accept = $('add-accept').checked === true;
-    act('add', 'add', { tip: id, accept: accept }, msg).then(function (ok) {
+    act('add', 'add', { tip: id }, msg).then(function (ok) {
       if (ok) {
         $('add-in').value = '';
-        $('add-accept').checked = false;
         msg.textContent = 'Checking post ' + id + '. The result appears below.';
       }
     });
@@ -299,32 +326,93 @@
   }
   function show(v) { return v === null || v === undefined ? 'unknown' : cut(String(v), 24); }
 
+  function dash(v) { return v === null || v === undefined || v === '' ? DASH : cut(String(v), 24); }
+
+  // the mnemonym, click to copy; falls back to the @p when the ship has no mnemonym
+  function nymNode(nym, ship) {
+    nym = str(nym); ship = str(ship);
+    if (!nym) return el('span', 'mono', ship ? cut(ship, 140) : DASH);
+    var b = el('button', 'nym copy'), shown = cut(nym, 200).split('.');
+    shown.forEach(function (w, n) {            // may break before each dot
+      if (n > 0) add(b, el('wbr'), '.');
+      if (w) add(b, w);
+    });
+    b.type = 'button';
+    b.title = 'Click to copy';
+    b.addEventListener('click', function () {
+      var done = function (ok) {
+        b.title = ok ? 'Copied' : 'Could not copy; select the text instead';
+        b.className = ok ? 'nym copy copied' : 'nym copy';
+        setTimeout(function () { b.title = 'Click to copy'; b.className = 'nym copy'; }, 1500);
+      };
+      try {
+        var cb = typeof navigator !== 'undefined' && navigator.clipboard;
+        if (cb && cb.writeText) cb.writeText(nym).then(function () { done(true); }, function () { done(false); });
+        else done(false);
+      } catch (e) { done(false); }
+    });
+    return b;
+  }
+  function shipNode(ship) { return el('div', 'note dim mono', cut(str(ship), 140)); }
+  // a ship in a list that carries no mnemonym: the mnemonym when this page knows it, else the @p
+  function shipLabel(ship) {
+    ship = str(ship);
+    var nym = Object.prototype.hasOwnProperty.call(nymOf, ship) ? nymOf[ship] : '';
+    var s = el('span', 'mainname');
+    if (nym) { add(s, el('span', 'nym', cut(nym, 200))); if (showP) add(s, shipNode(ship)); }
+    else add(s, el('span', 'mono', cut(ship, 140)));
+    return s;
+  }
+  function created(v) {
+    v = str(v);
+    return v ? el('span', 'xname', cut(v, 48)) : el('span', 'dim', DASH);
+  }
+
   function drawOwn(s) {
-    var o = obj(s.own), box = $('own');
+    var o = obj(s.own), box = $('own'), now = num(s.now) || 0;
+    var ship = str(o.ship) || str(s.our);
     clear(box);
-    kv(box, 'Ship', el('span', 'mono', cut(str(o.ship) || str(s.our), 140)));
+    kv(box, 'Groundwire ID', nymNode(o.nym, ship));
+    if (showP && str(o.nym)) kv(box, '@p', el('span', 'mono', ship ? cut(ship, 140) : DASH));
     if (o.x !== true || o.state === 'none') {
       kv(box, 'X identity', el('span', 'dim', 'none: this ship\'s key is not an %x key'));
       return;
     }
+    var x = xOf(o);
+    var acct = el('span');
+    add(acct, handleNode(x.handle));
+    if (x.name) add(acct, ' ', el('span', 'xname dim', cut(x.name, 256)));
+    kv(box, 'X account', acct);
+    kv(box, 'X user id', isId(x.author) ? userLink(x.author, x.author) : el('span', 'id dim', dash(x.author)));
+
     var state = str(o.state);
     var bd = state === 'verified' ? badge('verified', 'ok')
            : state === 'pending' ? badge('checking', '')
            : state === 'failed' ? badge('failed', 'err')
-           : badge(cut(state, 24), '');
+           : badge(cut(state, 24) || 'unknown', '');
     var v = el('span');
     add(v, bd);
     if (o.why) add(v, ' ', el('span', 'note err', why(o.why)));
     kv(box, 'Own thread', v);
-    kv(box, 'Thread life / rift', show(o.life) + ' / ' + show(o.rift));
-    var j = el('span', null, show(o.jael_life) + ' / ' + show(o.jael_rift));
+
+    var root = el('span');
+    add(root, o.root === null || o.root === undefined ? el('span', 'dim', DASH) : postLink(o.root));
+    if (str(o.created)) add(root, ' ', el('span', 'note dim', 'posted '), created(o.created));
+    kv(box, 'Root post', root);
+    var tip = el('span');
+    add(tip, o.tip === null || o.tip === undefined ? el('span', 'dim', DASH) : postLink(o.tip));
+    var r = num(o.replies);
+    if (r !== null) add(tip, ' ', el('span', 'small dim', r + (r === 1 ? ' reply on X' : ' replies on X')));
+    kv(box, 'Newest key post', tip);
+    kv(box, 'Key events', dash(o.events));
+    kv(box, 'Thread life / rift', dash(o.life) + ' / ' + dash(o.rift));
+    var j = el('span', null, dash(o.jael_life) + ' / ' + dash(o.jael_rift));
     if (o.match === false) add(j, ' ', badge('mismatch', 'err'));
     else if (o.match === true) add(j, ' ', badge('match', 'ok'));
     kv(box, 'Jael life / rift', j);
-    var r = num(o.replies);
-    var rv = el('span', null, show(o.replies));
-    if (r !== null && r > 0) add(rv, ' ', el('span', 'note warn', 'your tip has replies; strict verifiers will refuse it until you post a new key event or they accept it'));
-    kv(box, 'Replies on tip', rv);
+    kv(box, 'Published address', str(o.fief) ? el('span', 'mono', cut(o.fief, 64))
+      : el('span', 'dim', 'none (cannot be reached first)'));
+    kv(box, 'Last checked', num(o.checked) !== null && o.checked > 0 ? when(o.checked, now) : el('span', 'dim', DASH));
   }
 
   function statusCell(i, now) {
@@ -339,16 +427,10 @@
     else { lab = cut(status, 24) || 'unknown'; kind = ''; }
     add(c, badge(lab, kind));
     if (i.checking === true) add(c, ' ', badge('checking', ''));
-    if (i.accepted === true) add(c, el('div', 'note dim', 'tip accepted by operator'));
-    if (i.loose === true) {
-      add(c, el('div', 'note warn', 'loose: tip has replies; a newer key event may exist'));
-    } else if (num(i.replies) !== null && i.replies > 0) {
-      add(c, el('div', 'note dim', 'tip has replies (' + i.replies + ')'));
-    }
     if (num(i.strikes) !== null && i.strikes > 0) add(c, el('div', 'note warn', 'failed checks: ' + i.strikes + ' of 3'));
     if (i.why) add(c, el('div', 'note err', 'last check: ' + why(i.why)));
     if (i.rival !== null && i.rival !== undefined) {
-      add(c, add(el('div', 'note err', 'refused a competing tip: '), postLink(i.rival)));
+      add(c, add(el('div', 'note dim', 'ignored a later competing key post: '), postLink(i.rival)));
     }
     return c;
   }
@@ -359,50 +441,45 @@
     function td(label, cls) { var d = el('td', cls); d.setAttribute('data-label', label); add(tr, d); return d; }
 
     var name = el('div');
-    var nym = str(i.nym);
-    if (showP || !nym) add(name, el('div', 'mono', cut(ship, 140)));
-    else { var n = el('div', 'nym', cut(nym, 200)); n.title = cut(ship, 140); add(name, n); }
-    add(td('Comet', 'name'), name);
+    add(name, nymNode(i.nym, ship));
+    if (showP && str(i.nym)) add(name, shipNode(ship));
+    add(td('Groundwire ID', 'name'), name);
 
-    var x = obj(i.x), xc = el('div');
-    var handle = str(x.handle);
-    add(xc, el('div', 'xname', handle ? '@' + cut(handle, 64) : '(no handle)'));
-    if (str(x.name)) add(xc, el('div', 'xname dim', cut(x.name, 256)));
-    add(xc, add(el('div', 'note dim', 'account id '), userLink(x.id, isId(x.id) ? x.id : show(x.id))));
+    var x = xOf(i), xc = el('div');
+    add(xc, add(el('div'), handleNode(x.handle)));
+    if (x.name) add(xc, el('div', 'xname dim', cut(x.name, 256)));
+    add(xc, add(el('div', 'note dim', 'id '), isId(x.author) ? userLink(x.author, x.author) : el('span', 'id dim', dash(x.author))));
     add(td('X account', 'xacct'), xc);
 
     var posts = el('div');
     add(posts, add(el('div', null, 'root '), postLink(i.root)));
-    add(posts, add(el('div', null, 'tip '), postLink(i.tip)));
-    var ch = arr(i.chain).length;
+    add(posts, add(el('div', null, 'newest '), postLink(i.tip)));
+    var ch = num(i.events) !== null ? i.events : arr(i.chain).length;
     if (ch) add(posts, el('div', 'note dim', ch + (ch === 1 ? ' key event' : ' key events')));
+    if (str(i.created)) add(posts, add(el('div', 'note dim', 'root posted '), created(i.created)));
+    var rp = num(i.replies);
+    if (rp !== null && rp > 0) add(posts, el('div', 'small dim', rp + (rp === 1 ? ' reply on X' : ' replies on X')));
     add(td('Posts'), posts);
 
     add(td('Status'), statusCell(i, now));
 
-    var keys = el('div');
-    add(keys, el('div', null, show(i.life) + ' / ' + show(i.rift)));
-    add(keys, el('div', 'note dim mono', i.fief ? cut(str(i.fief), 40) : 'no fief'));
-    add(td('Life / rift, fief'), keys);
+    add(td('Life / rift'), el('div', null, dash(i.life) + ' / ' + dash(i.rift)));
+    add(td('Address'), str(i.fief) ? el('div', 'mono', cut(i.fief, 64)) : el('div', 'dim', 'none'));
 
     var chk = el('div');
-    add(chk, when(i.checked, now));
-    add(chk, add(el('div', 'note dim', 'next '), when(i.due, now)));
+    add(chk, num(i.checked) !== null && i.checked > 0 ? when(i.checked, now) : el('span', 'dim', DASH));
+    if (num(i.due) !== null) add(chk, add(el('div', 'note dim', 'next '), when(i.due, now)));
     add(td('Last checked'), chk);
 
     var src = str(i.source);
     var prov = el('div');
     add(prov, el('div', null, src === 'packet' ? 'signed attestation' : src === 'manual' ? 'operator (by post link)'
-      : src === 'own' ? 'own thread' : cut(src, 24) || 'unknown'));
-    add(prov, add(el('div', 'note dim', 'first seen '), when(i.first, now)));
-    add(td('Provenance'), prov);
+      : src === 'own' ? 'own thread' : cut(src, 24) || DASH));
+    if (num(i.first) !== null) add(prov, add(el('div', 'note dim', 'first seen '), when(i.first, now)));
+    add(td('Learned from'), prov);
 
     var acts = el('div', 'acts');
     if (ok) {
-      if (i.loose === true) add(acts, button('Accept', 'primary', 'accept ' + ship, function () {
-        if (window.confirm('Accept this key even though its tip post has replies?\n\nOnly do this after reading the replies on X: a reply by the same account may carry a newer key.'))
-          act('accept ' + ship, 'accept', { ship: ship });
-      }));
       add(acts, button('Recheck', '', 'recheck ' + ship, function () { act('recheck ' + ship, 'recheck', { ship: ship }); }));
       if (i.status !== 'forgot') add(acts, button('Forget', 'danger', 'forget ' + ship, function () {
         if (window.confirm('Forget ' + ship + '?\n\nIts keys are withdrawn from this ship. The entry stays in the list so an older key cannot come back.'))
@@ -423,7 +500,7 @@
     $('ids-n').textContent = ids.length ? '(' + ids.length + ')' : '';
     if (!ids.length) { add(box, el('p', 'empty', 'No identities yet. Add one by post link, or wait for another %x comet to reach this ship.')); return; }
     var wrap = el('div', 'tablewrap'), t = el('table'), h = el('thead'), hr = el('tr'), b = el('tbody');
-    ['Comet', 'X account', 'Posts', 'Status', 'Life / rift, fief', 'Last checked', 'Provenance', 'Actions'].forEach(function (x) {
+    ['Groundwire ID', 'X account', 'Posts', 'Status', 'Life / rift', 'Address', 'Last checked', 'Learned from', 'Actions'].forEach(function (x) {
       var th = el('th', null, x); th.scope = 'col'; add(hr, th);
     });
     ids.forEach(function (i) { add(b, identRow(obj(i), now)); });
@@ -439,16 +516,10 @@
       a = obj(a);
       var li = el('li'), m = el('span', 'main'), state = str(a.state);
       add(m, postLink(a.tip), ' ');
-      if (state === 'verified') add(m, badge('added', 'ok'), ' ', el('span', 'mono', cut(str(a.ship), 140)));
+      if (state === 'verified') add(m, badge('added', 'ok'), ' ', shipLabel(a.ship));
       else if (state === 'failed') add(m, badge('failed', 'err'), ' ', el('span', 'note err', why(a.why)));
       else add(m, badge('checking', ''));
       add(li, m, add(el('span', 'dim'), when(a.at, now)));
-      if (state === 'failed' && a.why === 'unsettled' && isId(a.tip)) {
-        add(li, button('Accept anyway', '', 'add ' + a.tip, function () {
-          if (window.confirm('Add this post even though it has replies?\n\nOnly do this after reading the replies on X.'))
-            act('add ' + a.tip, 'add', { tip: a.tip, accept: true });
-        }));
-      }
       add(ul, li);
     });
     add(box, ul);
@@ -463,19 +534,13 @@
     cold.forEach(function (c) {
       c = obj(c);
       var li = el('li'), m = el('span', 'main');
-      add(m, el('span', 'mono', cut(str(c.ship), 140)));
+      add(m, shipLabel(c.ship));
       add(m, el('div', 'note err', why(c.why)));
       var d = el('div', 'note dim', 'tip ');
       add(d, postLink(c.tip), ' · tries ' + show(c.tries) + ' · retry ');
       add(d, when(c.until, now));
       add(m, d);
       add(li, m);
-      if (c.why === 'unsettled' && isId(c.tip)) {
-        add(li, button('Accept anyway', '', 'add ' + c.tip, function () {
-          if (window.confirm('Add this comet from its post even though the post has replies?\n\nOnly do this after reading the replies on X. The result is an operator-added identity (X-only trust).'))
-            act('add ' + c.tip, 'add', { tip: c.tip, accept: true });
-        }));
-      }
       add(ul, li);
     });
     add(box, ul);
@@ -490,7 +555,7 @@
     bl.forEach(function (w) {
       w = str(w);
       var li = el('li');
-      add(li, el('span', 'main mono', cut(w, 140)));
+      add(li, add(el('span', 'main'), shipLabel(w)));
       if (isShip(w)) add(li, button('Unblock', '', 'unblock ' + w, function () { act('unblock ' + w, 'unblock', { ship: w }); }));
       add(ul, li);
     });
@@ -505,29 +570,26 @@
     if (s.halt === null || s.halt === undefined) br = badge('closed (fetching)', 'ok');
     else { br = el('span'); add(br, badge('open (paused)', 'err'), ' until ', when(s.halt, now)); }
     kv(box, 'Circuit breaker', br);
-    // The contract's state object (4.6) has no token-bucket field.  Shown when the agent sends one:
-    // either {"tokens": n, "cap": n} or a bare number under "bucket".
-    var bk = s.bucket, tk = null;
+    // The fetch budget is shown only when the agent reports it: {"tokens": n, "cap": n} or a bare
+    // number, under "bucket" or "tokens".
+    var bk = s.bucket !== undefined ? s.bucket : s.tokens, tk = null;
     if (num(bk) !== null) tk = String(bk);
-    else if (bk && typeof bk === 'object' && num(bk.tokens) !== null) tk = bk.tokens + (num(bk.cap) !== null ? ' of ' + bk.cap : ' of 60');
-    kv(box, 'Fetch tokens', tk === null ? el('span', 'dim', 'not reported by this agent') : tk);
+    else if (bk && typeof bk === 'object' && num(bk.tokens) !== null) tk = bk.tokens + (num(bk.cap) !== null ? ' of ' + bk.cap : '');
+    if (tk !== null) kv(box, 'Fetch tokens', tk);
     if (num(s.bad) !== null) kv(box, 'Failed canary checks', s.bad + ' of 5');
     kv(box, 'Jobs', show(busy.jobs) + ' running, ' + show(busy.queued) + ' queued');
     kv(box, 'Endpoint', s.test === true ? el('span', 'note warn', 'test: ' + cut(s.base, 128)) : 'X (real)');
     var r = num(s.refresh);
     kv(box, 'Recheck interval', r === null ? 'unknown' : (r % 3600 === 0 ? (r / 3600) + ' h' : r + ' s'));
-    kv(box, 'Strict', s.strict === true ? 'on' : 'off');
     kv(box, 'Ship time', stamp(s.now) || 'unknown');
   }
 
   function drawSettings(s) {
-    var inp = $('set-refresh'), chk = $('set-strict');
+    var inp = $('set-refresh');
     if (!setDirty && document.activeElement !== inp) {
       var r = num(s.refresh);
       inp.value = r === null ? '' : String(Math.round(r / 3600));
     }
-    if (!pending.strict) chk.checked = s.strict === true;
-    chk.disabled = !!pending.strict;
     $('set-refresh-go').disabled = !!pending.refresh;
   }
 
@@ -539,6 +601,10 @@
     if (!force && key === lastKey && t - lastDraw < 30000) return;
     lastKey = key; lastDraw = t;
     var now = num(st.now) || Math.floor(t / 1000);
+    nymOf = {};
+    var own = obj(st.own);
+    if (isShip(own.ship) && str(own.nym)) nymOf[own.ship] = own.nym;
+    arr(st.ids).forEach(function (i) { i = obj(i); if (isShip(i.ship) && str(i.nym)) nymOf[i.ship] = i.nym; });
     drawBanners(st);
     drawOwn(st);
     drawAdds(st, now);
@@ -548,7 +614,12 @@
     drawHealth(st, now);
     drawSettings(st);
     $('add-go').disabled = !!pending.add;
-    $('foot').textContent = cut(str(st.our), 140);
+    var foot = $('foot'), our = str(own.ship) || str(st.our);
+    clear(foot);
+    if (str(own.nym)) {
+      add(foot, el('span', 'nym', cut(own.nym, 200)));
+      if (showP) add(foot, ' ', el('span', 'mono', cut(our, 140)));
+    } else add(foot, el('span', 'mono', our ? cut(our, 140) : DASH));
   }
 
   // ---------------------------------------------------------------- wire up
@@ -570,9 +641,6 @@
         return;
       }
       act('refresh', 'config', { refresh: h * 3600 }, msg).then(function () { setDirty = false; draw(true); });
-    });
-    $('set-strict').addEventListener('change', function () {
-      act('strict', 'config', { strict: $('set-strict').checked === true }, $('set-msg'));
     });
     document.addEventListener('visibilitychange', function () { if (!document.hidden) schedule(0); });
     tick();

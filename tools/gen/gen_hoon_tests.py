@@ -677,11 +677,27 @@ def gen_post():
         [%%junk %%empty-body]  [%%junk %%too-large]  [%%junk %%not-json]  [%%junk %%not-object]
         [%%junk %%empty-object]  [%%junk %%no-typename]  [%%junk %%typename]  [%%junk %%id]
         [%%junk %%wrong-id]  [%%junk %%user-id]  [%%junk %%text]  [%%junk %%parent]
-        [%%junk %%edit-fields]  [%%junk %%replies]
+        [%%junk %%edit-fields]
     ==
   ;:  weld
     (expect-eq !>(`(list [@tas @tas])`~) !>((skip want |=(t=[@tas @tas] (~(has in got) t)))))
     (expect-eq !>((lent want)) !>(~(wyt in got)))
+  ==
+++  test-reply-count-is-information
+  ::  SPEC 5.2: conversation_count is optional.  missing, mistyped or over-long
+  ::  it is 0 and the post is still a %%post: no rule reads the count
+  =/  odd=(list @t)
+    :~  'no-conversation-count'  'conversation-count-string'  'conversation-count-float'
+        'conversation-count-negative-zero'  'conversation-count-11-digits'
+    ==
+  =/  hit  (skim vec-fetch |=(v=fetch-vec (lien odd |=(n=@t =(n nam.v)))))
+  ;:  weld
+    (expect-eq !>((lent odd)) !>((lent hit)))
+    %%-  none
+    %%+  turn  hit
+    |=  v=fetch-vec
+    =/  r  (read-body want.v sas.v body.v)
+    [nam.v &(?=(%%post -.r) ?=(%%post -.exp.v) =(0 replies.post.r))]
   ==
 ++  test-read-body-edges
   ::  not in vectors.json: octs whose length and atom disagree, and status precedence
@@ -751,6 +767,16 @@ def gen_post():
       ['spawn' =([2.000.000.000.000.000.111 42 `2.000.000.000.000.000.000 | 0] [id author parent edited replies]:(po 'spawn'))]
       ['spawn-event' ?=([~ %spawn *] (parse-event text:(po 'spawn')))]
       ['spawn-replied' =((po 'spawn-replied') =+((po 'spawn') -(replies 1)))]
+      ['spawn-early' =([2.000.000.000.000.000.055 42 `2.000.000.000.000.000.000 | 0] [id author parent edited replies]:(po 'spawn-early'))]
+      :-  'spawn-early-event'
+      =/  a  (parse-event text:(po 'spawn'))
+      =/  b  (parse-event text:(po 'spawn-early'))
+      ?&  ?=([~ %spawn *] a)
+          ?=([~ %spawn *] b)
+          =(nym.u.a nym.u.b)
+          =(ugn.data.u.a ugn.data.u.b)
+          !=(cry.data.u.a cry.data.u.b)
+      ==
       ['rekey' =([2.000.000.000.000.000.222 42 `2.000.000.000.000.000.111 | 1] [id author parent edited replies]:(po 'rekey'))]
       ['rekey-event' =(``[.203.0.113.7 31.337] (bind (parse-event text:(po 'rekey')) |=(e=event fief.data.e)))]
       ['breach' =([2.000.000.000.000.000.333 42 `2.000.000.000.000.000.222 | 0] [id author parent edited replies]:(po 'breach'))]
@@ -770,7 +796,7 @@ ALL_FLAWS = ["count", "pass", "dat", "kelvin", "name", "xtr", "nym", "event-id",
              "no-event", "root-text", "root-id", "text", "ugn", "cry", "fief", "order", "op"]
 def gen_verify():
     I = V["identity"]
-    o = HEAD % ("x-verify", "the chain walk (SPEC 6.1 A4, 6.2)", " and vectors/fixtures/*.json")
+    o = HEAD % ("x-verify", "the chain walk and the fork rule (SPEC 6.1 A4, 6.2, 7.1)", " and vectors/fixtures/*.json")
     o += "/-  *x\n/+  *test, mnemonyms, *x-codec, *x-post, *x-verify\n/*  words  %txt  /fil/wordlists/english/txt\n|%\n" + COMMON
     o += """::  the nym gate the agent injects (CONTRACT 3.4)
 ++  nym-of
@@ -799,9 +825,10 @@ def gen_verify():
             f = e["fief"]
             pon = "[%s %s (my [%s [2 %s]] ~) %s %s]" % (ud(e["rift"]), ud(e["life"]), ud(e["life"]), ux(e["pass"]), unit(e["sponsor"]),
                   "~" if f is None else "[~ %%if %s %s]" % (ipv4(f["ip"]), ud(f["port"])))
-            prf = ":*  %s\n              %s\n              %s\n              %s\n              %s  %s  %s\n              %s  %s\n              `(list @ud)`~[%s]\n              %s  %s\n          ==" % (
+            prf = ":*  %s\n              %s\n              %s\n              %s\n              %s  %s  %s\n              %s  %s\n              `(list @ud)`~[%s]\n              %s  %s  %s\n          ==" % (
                   e["who"], ux(e["pass"]), cord(e["nym"]), pon, ud(e["author"]), cord(e["handle"]), cord(e["name"]),
-                  ud(e["root"]), ud(e["tip"]), " ".join(ud(c) for c in e["chain"]), ud(e["replies"]), ud(e["until"]))
+                  ud(e["root"]), ud(e["tip"]), " ".join(ud(c) for c in e["chain"]), ud(e["replies"]), ud(e["until"]),
+                  cord(e["created"]))
             ex = ":+  %%&  %%&\n          ^-  proof\n          %s" % prf
         note = ("  ::  " + s["note"]) if s.get("note") else ""
         items.append("::%s\n      :*  %s  %s  %s\n          `(list post)`%s\n          %s\n      ==" % (
@@ -880,6 +907,7 @@ def gen_verify():
       [(n 'chain') (w p(chain [1 chain.p]))]
       [(n 'replies') (w p(replies +(replies.p)))]
       [(n 'until') (w p(until +(until.p)))]
+      [(n 'created') (w p(created (cat 3 created.p 'x')))]
       [(n 'flaw') (chk-walk v(exp [%%| %%count]))]
   ==
 ++  test-teeth-walk-inputs
@@ -901,6 +929,24 @@ def gen_verify():
       [(n 'drop-root') (chk-walk v(pos (snip `(list post)`pos.v)))]
       [(n 'no-nym') =(exp.v (walk cla.v pos.v |=(@p ~) test.v))]
   ==
+++  test-walk-ignores-reply-counts
+  ::  anyone can reply to any post on X.  whatever the reply counts of the posts
+  ::  are, every scenario ends the same way; only the proof's own count (which
+  ::  is information) differs
+  %%-  none
+  %%+  turn  vec-walk
+  |=  v=walk-vec
+  ^-  [@t ?]
+  :-  nam.v
+  =/  pos=(list post)  (turn pos.v |=(q=post q(replies 4.242)))
+  =/  r  (walk cla.v pos nym-of test.v)
+  ?:  ?=(%%| -.exp.v)  =(exp.v r)
+  ?:  ?=(%%| -.p.exp.v)  =(exp.v r)
+  ?:  ?=(%%| -.r)  |
+  ?:  ?=(%%| -.p.r)  |
+  =/  a=proof  p.p.exp.v
+  =/  b=proof  p.p.r
+  &(=(4.242 replies.b) =(a b(replies replies.a)))
 ++  test-walk-proof-invariants
   ::  SPEC 6.4 on every proof the scenarios yield
   %%-  none
@@ -962,12 +1008,14 @@ def gen_verify():
 ++  id-nym   `@t`%s
 ++  id-pas1  `@`%s
 ++  id-pas3  `@`%s
+++  id-pas0  `@`%s
 ++  test-check-claim-identity
   =/  k1=known  [%s %s %s %s %s id-nym]
   %%-  none
   :~  ['nym' =(`id-nym (nym-of id-who))]
       ['life1' =([%%& k1] (check-claim [id-who id-pas1] nym-of))]
       ['life3' =([%%& k1(cry %s, tip %s)] (check-claim [id-who id-pas3] nym-of))]
+      ['fork' =([%%& k1(cry %s, tip %s)] (check-claim [id-who id-pas0] nym-of))]
       ['nym-gate-fails' =([%%| %%nym] (check-claim [id-who id-pas1] |=(@p ~)))]
       ['other-who' =([%%| %%name] (check-claim [`@p`+(id-who) id-pas1] nym-of))]
       ['not-a-comet' =([%%| %%name] (check-claim [~sampel-palnet id-pas1] nym-of))]
@@ -975,16 +1023,16 @@ def gen_verify():
       ::  the order of A4: a bad pass wins over a bad name
       ['order' =([%%| %%pass] (check-claim [~zod 0] nym-of))]
   ==
-""" % (ux(I["who_hex"]), cord(I["nym"]), ux(I["life1"]["pass"]), ux(I["life3"]["pass"]),
+""" % (ux(I["who_hex"]), cord(I["nym"]), ux(I["life1"]["pass"]), ux(I["life3"]["pass"]), ux(I["fork"]["pass"]),
        ux(I["ugn"]), ux(I["life1"]["cry"]), ux(I["dat"]), ud(I["root_id"]), ud(I["life1"]["tip"]),
-       ux(I["life3"]["cry"]), ud(I["life3"]["tip"]))
+       ux(I["life3"]["cry"]), ud(I["life3"]["tip"]), ux(I["fork"]["cry"]), ud(I["fork"]["tip"]))
     # points
     def point(p):
         (lf, k), = p["keys"].items()
         f = p["fief"]
         return "[%s %s (my [%s [%s %s]] ~) %s %s]" % (ud(p["rift"]), ud(p["life"]), ud(lf), ud(k["crypto_suite"]), ux(k["pass"]),
             unit(p["sponsor"]), "~" if f is None else "[~ %%if .%s %s]" % (f["if"], ud(f["port"])))
-    o += """::  --- vectors.json `identity.point_life1` / `point_life3` (SPEC 6.4)
+    o += """::  --- vectors.json `identity.point_life1` / `point_life3` / `point_fork` (SPEC 6.4)
 ++  point-of
   |=  n=@t
   ^-  (unit point)
@@ -996,7 +1044,11 @@ def gen_verify():
 ++  test-points
   =/  p1=point  %s
   =/  p3=point  %s
+  =/  p0=point  %s
   ;:  weld
+    (expect-eq !>(`p0) !>((point-of 'fork-early-claim-ok')))
+    (expect-eq !>(`p0) !>((point-of 'fork-early-manual-ok')))
+    (expect-eq !>(`@`id-pas0) !>(pass:(~(got by keys.p0) 1)))
     (expect-eq !>(`p1) !>((point-of 'life1-claim-ok')))
     (expect-eq !>(`p1) !>((point-of 'life1-manual-ok')))
     (expect-eq !>(`p3) !>((point-of 'life3-claim-ok')))
@@ -1004,7 +1056,81 @@ def gen_verify():
     (expect-eq !>(`@`id-pas1) !>(pass:(~(got by keys.p1) 1)))
     (expect-eq !>(`@`id-pas3) !>(pass:(~(got by keys.p3) 3)))
   ==
-""" % (point(I["point_life1"]), point(I["point_life3"]))
+""" % (point(I["point_life1"]), point(I["point_life3"]), point(I["point_fork"]))
+    # the fork rule
+    fk = []
+    def idl(l): return "~" if not l else "~[%s]" % " ".join(ud(i) for i in l)
+    for f in V["fork"]:
+        fk.append("[%s `(list @ud)`%s `(list @ud)`%s %%%s]" % (cord(f["name"]), idl(f["pin"]), idl(f["shown"]), f["expect"]))
+    o += "::  --- the fork rule (SPEC 7.1; vectors.json `fork`): how a shown chain stands to the pinned one\n"
+    o += "+$  fork-vec  [nam=@t pin=(list @ud) new=(list @ud) exp=relation]\n++  vec-fork\n" + lst("fork-vec", fk)
+    o += """++  chk-fork
+  |=  v=fork-vec
+  ^-  ?
+  =(exp.v (relate pin.v new.v))
+++  test-fork
+  (none (turn vec-fork |=(v=fork-vec [nam.v (chk-fork v)])))
+++  test-fork-count
+  (expect-eq !>(%s) !>((lent vec-fork)))
+++  test-fork-all-relations
+  ::  the vectors produce every one of the five relations
+  =/  got=(set relation)  (silt (turn vec-fork |=(v=fork-vec (relate pin.v new.v))))
+  (expect-eq !>(5) !>(~(wyt in got)))
+++  test-teeth-fork
+  ::  every vector: each of the four other relations is refused
+  %%-  all-false
+  %%-  zing
+  %%+  turn  vec-fork
+  |=  v=fork-vec
+  ^-  (list [@t ?])
+  %%+  murn  `(list relation)`~[%%same %%ahead %%behind %%win %%lose]
+  |=  r=relation
+  ^-  (unit [@t ?])
+  ?:  =(r exp.v)  ~
+  `[(rap 3 ~[nam.v ' ' r]) (chk-fork v(exp r))]
+++  test-fork-mirror
+  ::  seen from the other side every relation is its mirror image, and a chain
+  ::  is %%same as itself
+  =/  flip
+    |=  r=relation
+    ^-  relation
+    ?-  r
+      %%same    %%same
+      %%ahead   %%behind
+      %%behind  %%ahead
+      %%win     %%lose
+      %%lose    %%win
+    ==
+  %%-  none
+  %%-  zing
+  %%+  turn  vec-fork
+  |=  v=fork-vec
+  ^-  (list [@t ?])
+  :~  [(rap 3 ~[nam.v ' mirror']) =((flip exp.v) (relate new.v pin.v))]
+      [(rap 3 ~[nam.v ' pin-self']) =(%%same (relate pin.v pin.v))]
+      [(rap 3 ~[nam.v ' new-self']) =(%%same (relate new.v new.v))]
+  ==
+++  test-fork-the-lower-id-wins
+  ::  stated independently of the vectors: at the first difference the lower
+  ::  id wins, whatever comes after it and however long either chain is
+  =/  tails=(list (list @ud))  ~[~ ~[900] ~[1 2 3] ~[999.999 1]]
+  %%-  none
+  %%-  zing
+  %%+  turn  tails
+  |=  x=(list @ud)
+  ^-  (list [@t ?])
+  %%-  zing
+  %%+  turn  tails
+  |=  y=(list @ud)
+  ^-  (list [@t ?])
+  :~  ['at-1-win' =(%%win (relate [200 x] [100 y]))]
+      ['at-1-lose' =(%%lose (relate [100 x] [200 y]))]
+      ['at-2-win' =(%%win (relate [50 200 x] [50 100 y]))]
+      ['at-2-lose' =(%%lose (relate [50 100 x] [50 200 y]))]
+      ['at-3-win' =(%%win (relate [50 60 200 x] [50 60 100 y]))]
+      ['at-3-lose' =(%%lose (relate [50 60 100 x] [50 60 200 y]))]
+  ==
+""" % ud(len(fk))
     # fixtures end to end
     fx = {name: (want, b, r) for name, want, b, r in fixtures()}
     by = {s["name"]: s for s in V["walk"]}
@@ -1020,6 +1146,8 @@ def gen_verify():
     o += "++  fix-chain\n" + lst("[want=@ud body=octs]", ["[%s [%s %s]]" % (ud(fx[n][0]), ud(len(fx[n][1])), cord(fx[n][1])) for n in chain])
     o += "++  fix-spawn  `[want=@ud body=octs]`[%s [%s %s]]\n" % (ud(fx["spawn"][0]), ud(len(fx["spawn"][1])), cord(fx["spawn"][1]))
     o += "++  fix-foreign  `[want=@ud body=octs]`[%s [%s %s]]\n" % (ud(fx["foreign"][0]), ud(len(fx["foreign"][1])), cord(fx["foreign"][1]))
+    o += "++  fix-early  `[want=@ud body=octs]`[%s [%s %s]]\n" % (ud(fx["spawn-early"][0]), ud(len(fx["spawn-early"][1])), cord(fx["spawn-early"][1]))
+    o += "++  fix-replied  `[want=@ud body=octs]`[%s [%s %s]]\n" % (ud(fx["spawn-replied"][0]), ud(len(fx["spawn-replied"][1])), cord(fx["spawn-replied"][1]))
     o += "++  fix-edited  `[want=@ud body=octs]`[%s [%s %s]]\n" % (ud(fx["edited"][0]), ud(len(fx["edited"][1])), cord(fx["edited"][1]))
     o += """++  fix-posts
   |=  l=(list [want=@ud body=octs])
@@ -1047,7 +1175,7 @@ def gen_verify():
     (expect-eq !>([%%& %%| 2.000.000.000.000.000.222]) !>((walk ~ (scag 1 all) nym-of |)))
     (expect-eq !>([%%& %%| 2.000.000.000.000.000.111]) !>((walk ~ (scag 2 all) nym-of |)))
     (expect-eq !>([%%& %%| 2.000.000.000.000.000.000]) !>((walk ~ (scag 3 all) nym-of |)))
-    ::  life 1 from the settled spawn fixture
+    ::  life 1 from the spawn fixture
     (expect-eq !>((exp-of 'life1-claim-ok')) !>(`(unit res)``(walk `[id-who id-pas1] (weld l1 root) nym-of |)))
     (expect-eq !>((exp-of 'life1-manual-ok')) !>(`(unit res)``(walk ~ (weld l1 root) nym-of |)))
     ::  the old life-1 pass against the life-3 chain, and the reverse
@@ -1056,6 +1184,51 @@ def gen_verify():
     ::  another account's copy of the spawn text; an edited spawn
     (expect-eq !>([%%| %%author]) !>((walk ~ (weld (fix-posts ~[fix-foreign]) root) nym-of |)))
     (expect-eq !>([%%| %%edited]) !>((walk ~ (weld (fix-posts ~[fix-edited]) root) nym-of |)))
+  ==
+++  test-fixture-fork
+  ::  two %%spawn replies to one root with one signing key: both chains are
+  ::  valid and name the SAME comet; the fork rule picks the earlier reply.
+  ::  another account's reply is no branch at all
+  =/  root   (slag 3 (fix-posts fix-chain))
+  =/  late   (walk ~ (weld (fix-posts ~[fix-spawn]) root) nym-of |)
+  =/  early  (walk ~ (weld (fix-posts ~[fix-early]) root) nym-of |)
+  =/  three  (walk ~ (fix-posts fix-chain) nym-of |)
+  ?.  &(?=([%%& %%& *] late) ?=([%%& %%& *] early) ?=([%%& %%& *] three))
+    ['a fixture chain does not verify' ~]
+  =/  a=proof  p.p.late
+  =/  b=proof  p.p.early
+  =/  c=proof  p.p.three
+  ;:  weld
+    (expect-eq !>((exp-of 'fork-early-manual-ok')) !>(`(unit res)``early))
+    (expect-eq !>((exp-of 'fork-early-claim-ok')) !>(`(unit res)``(walk `[id-who id-pas0] (weld (fix-posts ~[fix-early]) root) nym-of |)))
+    (expect-eq !>([id-who id-who id-who]) !>([who.a who.b who.c]))
+    (expect-eq !>(|) !>(=(pas.a pas.b)))
+    (expect-eq !>([1 1 3]) !>([life.point.a life.point.b life.point.c]))
+    ::  the earlier reply wins, also against the longer chain; never the reverse
+    (expect-eq !>(`relation`%%win) !>((relate chain.a chain.b)))
+    (expect-eq !>(`relation`%%win) !>((relate chain.c chain.b)))
+    (expect-eq !>(`relation`%%lose) !>((relate chain.b chain.a)))
+    (expect-eq !>(`relation`%%lose) !>((relate chain.b chain.c)))
+    ::  control: the life-3 chain only extends the life-1 chain
+    (expect-eq !>(`relation`%%ahead) !>((relate chain.a chain.c)))
+    (expect-eq !>(`relation`%%behind) !>((relate chain.c chain.a)))
+    ::  the claim of one branch against the other branch's post
+    (expect-eq !>([%%| %%event-id]) !>((walk `[id-who id-pas0] (weld (fix-posts ~[fix-spawn]) root) nym-of |)))
+    (expect-eq !>([%%| %%event-id]) !>((walk `[id-who id-pas1] (weld (fix-posts ~[fix-early]) root) nym-of |)))
+  ==
+++  test-fixture-replies-decide-nothing
+  ::  the same %%spawn post with a reply under it: the same proof, the count aside
+  =/  root  (slag 3 (fix-posts fix-chain))
+  =/  bare  (walk `[id-who id-pas1] (weld (fix-posts ~[fix-spawn]) root) nym-of |)
+  =/  repl  (walk `[id-who id-pas1] (weld (fix-posts ~[fix-replied]) root) nym-of |)
+  ?.  &(?=([%%& %%& *] bare) ?=([%%& %%& *] repl))
+    ['a fixture chain does not verify' ~]
+  =/  a=proof  p.p.bare
+  =/  b=proof  p.p.repl
+  ;:  weld
+    (expect-eq !>([0 1]) !>([replies.a replies.b]))
+    (expect-eq !>(a) !>(b(replies 0)))
+    (expect-eq !>((exp-of 'tip-with-replies-ok')) !>(`(unit res)``repl))
   ==
 --
 """ % ("(exp-of '%s')" % scen if scen else "!!")

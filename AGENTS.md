@@ -51,6 +51,8 @@ Before step 1, say this in your own words and get a clear yes:
 - Only ships that run %x can verify this comet. It cannot talk to ordinary Groundwire or Urbit ships.
 - If they choose to publish an IP address (`--fief`), it is public next to their X handle. Without one, the comet
   can only speak first, to peers that have one.
+  A published address cannot be taken back: peers that verified it keep sending to it after a later key post
+  drops it (`breach begin --no-fief`), until a key post publishes another one. To move, publish the new address.
 - This is experimental software. `README.md` lists the known limitations.
 
 ## The script
@@ -97,7 +99,8 @@ lines, no trailing newline; it is also in the file named by `text_file`, which h
 
 > Reply to YOUR OWN root post with exactly this text and nothing else: no extra words, no emoji, no link, no image.
 > You can open this link to get the reply box pre-filled: `<intent_url>`
-> Do not edit the reply after posting. It is best to restrict who can reply to it.
+> Do not edit the reply after posting, and never delete it to "redo" it. Other people replying to it is fine.
+> Post it ONCE: if you ever reply twice with key text, the EARLIER reply is the one every verifier follows.
 > Then paste me the link to the reply.
 
 Wait for the reply URL. Do not post it for them.
@@ -110,9 +113,10 @@ This fetches the reply and the root from X, runs the same verifier other ships w
 
 - Exit 4: run it again.
 - Exit 1: show `error`. It names the flaw and the recovery, normally:
-  "delete that reply, run `./xgw begin --remine`, post the new text, finalize again".
-  An `unsettled` error means someone already replied to the %spawn reply: same recovery. There is no flag to
-  skip this check; do not look for one.
+  "delete that reply, run `./xgw begin --remine`, post the new text, finalize again"
+  (`--remine` makes a NEW name, so the deleted reply can never count against it).
+  Replies by other people under the post are not a flaw: anyone can reply on X, and no check looks at them.
+  There is no flag to skip a check; do not look for one.
 
 ### 5. Boot
 
@@ -147,9 +151,18 @@ Tell the human:
     ./xgw add-peer '<URL of the peer's newest event post>'
     ./xgw peers
 
-If the result has `loose: true`, tell the human: "this peer's tip has replies, so a newer key event may exist.
-Look at the thread on X; if the replies are not from the owner, run `./xgw accept ~ship`." Never run `accept`
-without the human saying so. Two comets can talk only if at least one of them published a fief.
+Exit 1 with `why`:
+
+- `conflict`: that post is on the LATER branch of a fork. The peer's X account posted two key replies to the same
+  post, and every verifier follows the EARLIER one. Tell the human exactly that; `./xgw peers` shows the tip this
+  ship follows (`tip`) and the ignored branch (`rival`). Do not try to get around it: there is no override.
+- `regress`: that post is an older event of the chain this ship already holds. Ask for the peer's NEWEST event URL.
+- `ours`: that is this ship's own thread.
+
+If `add-peer` exits 0 with `replaced: true`, the URL was on the EARLIER branch of a fork and it REPLACED the chain
+this ship held for that peer (the old tip is now `rival`); tell the human. A non-null `rival` with
+`replaced: false` only means a later branch was seen before and is being ignored. Replies by other people under a peer's posts mean nothing and are
+never a reason to warn. Two comets can talk only if at least one of them published a fief.
 
 ## Later operations (only on explicit request)
 
@@ -158,9 +171,9 @@ without the human saying so. Two comets can talk only if at least one of them pu
 | stop / start the ship | `./xgw stop`, `./xgw start`, `./xgw restart` | then `./xgw status` |
 | new messaging key, or the pier was lost | `./xgw breach begin`, human posts the text as a reply to their LAST event, `./xgw breach finalize --url '<URL>'`, `./xgw boot`, `./xgw wait`, `./xgw install-desk` | same show-text-and-wait pattern as steps 3-6 |
 | the ring leaked / kill the identity | `./xgw revoke` | it only PRINTS instructions: the human deletes the ROOT post. Nothing else revokes |
-| fail closed on tips with replies | `./xgw strict on` | off by default |
 
-There is no command that rotates the signing key (it cannot rotate) and none that posts to X.
+There is no command that rotates the signing key (it cannot rotate) and none that posts to X. There is no
+setting or command about replies (`xgw strict` and `xgw accept` no longer exist).
 
 ## If something is not in this file
 

@@ -47,23 +47,32 @@
 +$  claim  [who=@p pas=@]
 +$  proof
   $:  who=@p  pas=@  nym=@t  =point
-      author=@ud  handle=@t  name=@t
+      author=@ud  handle=@t  name=@t            ::  of the ROOT post, as fetched (display only)
       root=@ud  tip=@ud
-      chain=(list @ud)                          ::  event ids, event 1 first
-      replies=@ud                               ::  the tip's reply count
+      chain=(list @ud)                          ::  event ids, event 1 first: the pin (SPEC 7)
+      replies=@ud                               ::  the tip's reply count: information, never a rule
       until=@ud                                 ::  latest edit deadline in the chain, unix ms
+      created=@t                                ::  the root's created_at (display only)
   ==
 +$  flaw
   $?  %count  %pass  %dat  %kelvin  %name  %xtr  %nym  %event-id
       %author  %edited  %link  %no-event  %root-text  %root-id
       %text  %ugn  %cry  %fief  %order  %op
   ==
+::  $relation: how a shown event chain stands to the pinned one (SPEC 7.1)
+::
++$  relation
+  $?  %same                                     ::  identical
+      %ahead                                    ::  the pin is a proper prefix of it: newer events
+      %behind                                   ::  it is a proper prefix of the pin: a stale claim
+      %win                                      ::  fork, and its branch is the earlier reply
+      %lose                                     ::  fork, and its branch is the later reply
+  ==
 ::  --- agent
 +$  source   ?(%packet %manual %own %refresh)
 +$  subject  $%([%ship who=@p pas=@] [%tip tip=@ud])
 +$  job
   $:  =subject  =source
-      accept=?                                  ::  operator accepted a tip with replies
       got=(list post)                           ::  fetched so far, TIP FIRST
       out=(unit [pid=@ud try=@ud due=@da])      ::  the one fetch in flight
       canary=(unit @tas)                        ::  set: .out is the canary fetch; the tag the job ends with
@@ -73,32 +82,31 @@
 +$  ident
   $:  =proof  =status  =source
       attested=?                                ::  a signed attestation for exactly this pass came through jael
-      accepted=?                                ::  settled by the operator, not by a zero reply count
-      loose=?                                   ::  installed over a tip with replies, no operator accept
-      first=@da  checked=@da  due=@da
+      first=@da                                 ::  first verified
+      checked=@da                               ::  last time the pinned chain verified
+      tried=@da                                 ::  last attempt, whatever its result
+      due=@da
       strikes=@ud                               ::  durable-evidence counter
       sick=(unit [first=@da last=@da])          ::  times of the first and the latest strike
-      rival=(unit @ud)                          ::  a competing tip we refused
+      rival=(unit @ud)                          ::  tip of a losing fork branch we have seen
       why=(unit @tas)                           ::  last refresh failure, display only
   ==
 +$  chill    [until=@da tries=@ud why=@tas tip=@ud]
 +$  added    [tip=@ud at=@da res=(unit (each @p @tas))]
 +$  action
-  $%  [%add tip=@ud accept=?]
+  $%  [%add tip=@ud]
       [%recheck who=@p]
-      [%accept who=@p]
       [%forget who=@p]
       [%block who=@p]
       [%unblock who=@p]
       [%refresh secs=@ud]
-      [%strict on=?]
       [%api-base url=@t]
   ==
-+$  state-0
-  $:  %0
++$  state-1
+  $:  %1
       next=@ud                                  ::  job counter
       jobs=(map @ud job)
-      queue=(list [=subject =source accept=?])
+      queue=(list [=subject =source])
       ids=(map @p ident)
       cold=(map @p chill)
       adds=(list added)                         ::  newest first
@@ -110,8 +118,57 @@
       mine=(unit @tas)                          ::  last failure of our own chain check
       csrf=@uv
       refresh=@dr
-      strict=?                                  ::  V8 fails closed.  +on-init pins it to | (the bunt is &)
       base=@t                                   ::  '' = the real endpoint; else test mode
   ==
-+$  versioned-state  $%(state-0)
+::  --- state-0, kept ONLY so that +on-load can read and migrate it (SPEC 7).
+::      these four molds are frozen: they must stay exactly what the first
+::      release saved.  nothing but the migration may use them
+::
++$  proof-0
+  $:  who=@p  pas=@  nym=@t  =point
+      author=@ud  handle=@t  name=@t
+      root=@ud  tip=@ud
+      chain=(list @ud)
+      replies=@ud
+      until=@ud
+  ==
++$  job-0
+  $:  =subject  =source
+      accept=?
+      got=(list post)
+      out=(unit [pid=@ud try=@ud due=@da])
+      canary=(unit @tas)
+      born=@da
+  ==
++$  ident-0
+  $:  proof=proof-0  =status  =source
+      attested=?
+      accepted=?
+      loose=?
+      first=@da  checked=@da  due=@da
+      strikes=@ud
+      sick=(unit [first=@da last=@da])
+      rival=(unit @ud)
+      why=(unit @tas)
+  ==
++$  state-0
+  $:  %0
+      next=@ud
+      jobs=(map @ud job-0)
+      queue=(list [=subject =source accept=?])
+      ids=(map @p ident-0)
+      cold=(map @p chill)
+      adds=(list added)
+      block=(set @p)
+      bucket=[tokens=@ud at=@da]
+      bad=@ud
+      halt=(unit @da)
+      tick=(unit @da)
+      mine=(unit @tas)
+      csrf=@uv
+      refresh=@dr
+      strict=?
+      base=@t
+  ==
++$  versioned-state  $%(state-0 state-1)
 --

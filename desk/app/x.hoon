@@ -20,7 +20,7 @@
 +$  card  card:agent:gall
 --
 %-  agent:dbug
-=|  state-0
+=|  state-1
 =*  state  -
 ^-  agent:gall
 =<
@@ -31,12 +31,11 @@
 ::
 ++  on-init
   ^-  (quip card _this)
-  ::  every field is written out.  the bunt of ? is %.y, so a state built
-  ::  from the mold's default would be .strict (SPEC 12)
+  ::  every field is written out: nothing is left to a mold's default
   ::
   =.  state
-    ^-  state-0
-    :*  %0
+    ^-  state-1
+    :*  %1
         1                                       ::  next
         ~                                       ::  jobs
         ~                                       ::  queue
@@ -51,7 +50,6 @@
         ~                                       ::  mine
         `@uv`(end [3 16] eny.bowl)              ::  csrf
         refresh-default:x-core                  ::  refresh
-        |                                       ::  strict: OFF
         ''                                      ::  base: the real endpoint
     ==
   =^  own  state  own-check:hc
@@ -73,17 +71,22 @@
   ::  the +on-init state would drop every pin, the blocklist and the floor
   ::
   =/  old  !<(versioned-state vase)
-  ?-    -.old
-      %0
-    =.  state  old
-    =/  heal=(list card)  ?:(reg:hc ~ ~[anex-card:x-core])
-    =^  tic  state  retick:xc:hc
-    =^  own  state
-      ?:  (~(has by ids.state) our.bowl)  `state
-      own-check:hc
-    :_  this
-    :(weld ~[connect-card:hc] heal tic own)
-  ==
+  =/  was=?(%0 %1)  -.old
+  =.  state
+    ?-  -.old
+      %1  old
+      %0  (from-0:hc old)
+    ==
+  =/  heal=(list card)  ?:(reg:hc ~ ~[anex-card:x-core])
+  =^  tic  state  retick:xc:hc
+  ::  our own chain is walked when we hold no record of it, and once after
+  ::  the migration from state 0 (the record gains the root's date)
+  ::
+  =^  own  state
+    ?:  &(?=(%1 was) (~(has by ids.state) our.bowl))  `state
+    own-check:hc
+  :_  this
+  :(weld ~[connect-card:hc] heal tic own)
 ::
 ++  on-poke
   |=  [=mark =vase]
@@ -150,6 +153,67 @@
 ::
 |_  =bowl:gall
 ::
+::  --- state migration (SPEC 7): state 0 had the .strict setting, the operator
+::      accept on jobs and queue entries, and .accepted / .loose on a record.
+::      those are dropped, with the negative-cache entries that rule made;
+::      everything else is kept, the pins above all.  every field is written
+::      out: nothing comes from a mold's default
+::
+++  from-0
+  |=  old=state-0
+  ^-  state-1
+  :*  %1
+      next.old
+      (~(run by jobs.old) job-from-0)
+      (turn queue.old |=([sub=subject src=source accept=?] [sub src]))
+      (~(run by ids.old) ident-from-0)
+      ::  a negative-cache entry made by the removed rule would keep a claim
+      ::  out that is good now
+      ::
+      %-  ~(gas by *(map @p chill))
+      (skip ~(tap by cold.old) |=([* c=chill] =(%unsettled why.c)))
+      adds.old
+      block.old
+      bucket.old
+      bad.old
+      halt.old
+      tick.old
+      mine.old
+      csrf.old
+      refresh.old
+      base.old
+  ==
+++  job-from-0
+  |=  j=job-0
+  ^-  job
+  [subject.j source.j got.j out.j canary.j born.j]
+::  +ident-from-0: .checked used to be the last attempt.  with no failure on
+::  the record that attempt verified; else the last time we know it did is
+::  .first.  the root's date was not kept: '' until the next check
+::
+++  ident-from-0
+  |=  i=ident-0
+  ^-  ident
+  =/  p  proof.i
+  :*  ^-  proof
+      :*  who.p  pas.p  nym.p  point.p
+          author.p  handle.p  name.p
+          root.p  tip.p  chain.p  replies.p  until.p
+          ''
+      ==
+      status.i
+      source.i
+      attested.i
+      first.i
+      ?~(why.i checked.i first.i)
+      checked.i
+      due.i
+      strikes.i
+      sick.i
+      rival.i
+      why.i
+  ==
+::
 ::  --- the env of lib/x-core (CONTRACT 4.1)
 ::
 ::  +reg: jael is watching /writs.  only jael can be this subscriber (+on-watch)
@@ -173,9 +237,17 @@
   |=  w=@p
   ^-  (unit @ud)
   .^((unit @ud) %j /(scot %p our.bowl)/ryft/(scot %da now.bowl)/(scot %p w))
+::  +fyef: the fief jael holds for a ship, from jael's whole route table (a
+::  scry that always answers).  read when a verdict is built: SPEC 6.4
+::
+++  fyef
+  |=  w=@p
+  ^-  (unit fief)
+  %-  ~(get by .^((map @p fief) %j /(scot %p our.bowl)/fief/(scot %da now.bowl)))
+  w
 ++  env
   ^-  env:x-core
-  [now.bowl our.bowl eny.bowl reg nym-of lyfe ryft]
+  [now.bowl our.bowl eny.bowl reg nym-of lyfe ryft fyef]
 ++  xc  ~(. xc:x-core [env state])
 ::  +own-pass: our own pass as jael holds it; ~ unless we are a comet
 ::
@@ -194,22 +266,22 @@
   =/  rin
     .^(@ %j /(scot %p our.bowl)/vein/(scot %da now.bowl)/(scot %ud lyf))
   (mole |.(`@`pub:ex:(nol:nu:cric:crypto rin)))
-::  +own-x: our own claim, if our pass is an %x pass
+::  +own-x: our own pass and what it fixes, if it is an %x pass
 ::
 ++  own-x
-  ^-  (unit @)
+  ^-  (unit [pas=@ kno=known])
   =/  op  own-pass
   ?~  op  ~
   =/  kno  (check-claim [our.bowl u.op] nym-of)
   ?.  ?=(%& -.kno)  ~
-  op
+  `[u.op p.kno]
 ::  +own-check: walk our own chain (never gives a verdict: V1)
 ::
 ++  own-check
   ^-  (quip card _state)
-  =/  op  own-x
-  ?~  op  `state
-  (enqueue:xc [%ship our.bowl u.op] %own |)
+  =/  ox  own-x
+  ?~  ox  `state
+  (enqueue:xc [%ship our.bowl pas.u.ox] %own)
 ++  connect-card
   ^-  card
   [%pass /eyre/connect %arvo %e %connect [~ /apps/x] %x]
@@ -245,9 +317,7 @@
       anew
     ==
   ::
-      $?  %add  %recheck  %accept  %forget  %block
-          %unblock  %refresh  %strict  %api-base
-      ==
+      ?(%add %recheck %forget %block %unblock %refresh %api-base)
     =/  a  (mole |.(;;(action non)))
     ?~  a  (nope "malformed action")
     (do-act u.a)
@@ -256,10 +326,10 @@
 ::
 ++  anew
   ^-  (quip card _state)
-  =/  op  own-x
-  ?~  op  `state
+  =/  ox  own-x
+  ?~  ox  `state
   ?.  reg  [~[anex-card:x-core] state]
-  [~[(anew-card:x-core u.op)] state]
+  [~[(anew-card:x-core pas.u.ox)] state]
 ::  +do-act: one operator action, from a poke or from the UI
 ::
 ++  do-act
@@ -323,14 +393,15 @@
 ::
 ++  own-json
   ^-  json
-  =/  x=?  ?=(^ own-x)
+  =/  ox  own-x
   %:  own-json:x-json
     our.bowl
-    x
+    (nym-of our.bowl)
+    ?~(ox ~ `[root.kno.u.ox tip.kno.u.ox])
     (~(get by ids.state) our.bowl)
     mine.state
-    ?:(x (lyfe our.bowl) ~)
-    ?:(x (ryft our.bowl) ~)
+    ?~(ox ~ (lyfe our.bowl))
+    ?~(ox ~ (ryft our.bowl))
   ==
 ++  peer-json
   |=  who=@p
@@ -418,7 +489,7 @@
     :_  state
     %^  give-json  eid  200
     (state-json:x-json env state own-json `(scot %uv csrf.state))
-  ?.  ?=(?(%add %recheck %accept %forget %block %unblock %config) nam)
+  ?.  ?=(?(%add %recheck %forget %block %unblock %config) nam)
     [(give-err eid 404 'not-found') state]
   ?.  =(%'POST' method.request.req)  [(give-err eid 405 'method') state]
   ::  every change: session, csrf token, json content type, small body
@@ -438,31 +509,23 @@
   ?.  ?=([%o *] u.jon)  [(give-err eid 400 'bad-json') state]
   ?-    nam
       %add
-    =/  a  (de-add:x-json u.jon)
-    ?~  a  [(give-err eid 400 'bad-id') state]
-    =^  caz  state  (do-act [%add tip.u.a accept.u.a])
+    =/  tip  (de-add:x-json u.jon)
+    ?~  tip  [(give-err eid 400 'bad-id') state]
+    =^  caz  state  (do-act [%add u.tip])
     [(weld (give-ok eid 202) caz) state]
   ::
       %config
-    =/  c  (de-config:x-json u.jon)
-    ?~  c  [(give-err eid 400 'bad-json') state]
-    =^  caz  state
-      ^-  (quip card _state)
-      ?~  refresh.u.c  `state
-      (do-act [%refresh u.refresh.u.c])
-    =^  cuz  state
-      ^-  (quip card _state)
-      ?~  strict.u.c  `state
-      (do-act [%strict u.strict.u.c])
-    [:(weld (give-ok eid 200) caz cuz) state]
+    =/  secs  (de-config:x-json u.jon)
+    ?~  secs  [(give-err eid 400 'bad-json') state]
+    =^  caz  state  (do-act [%refresh u.secs])
+    [(weld (give-ok eid 200) caz) state]
   ::
-      ?(%recheck %accept %forget %block %unblock)
+      ?(%recheck %forget %block %unblock)
     =/  who  (de-ship:x-json u.jon)
     ?~  who  [(give-err eid 400 'bad-ship') state]
     =/  a=action
       ?-  nam
         %recheck  [%recheck u.who]
-        %accept   [%accept u.who]
         %forget   [%forget u.who]
         %block    [%block u.who]
         %unblock  [%unblock u.who]

@@ -16,6 +16,7 @@
       nym-of=$-(@p (unit @t))
       lyfe=$-(@p (unit @ud))
       ryft=$-(@p (unit @ud))
+      fyef=$-(@p (unit fief))
   ==
 ::  --- leaves (j- prefix: a star import must not shadow $ship or +num:x-post)
 ++  j-obj   |=(l=(list [@t json]) ^-(json [%o (malt l)]))
@@ -38,8 +39,13 @@
   ?.  ?=([~ %if *] f)  ~
   =/  o  |=(i=@ud (a-co:co (cut 3 [i 1] p.u.f)))
   [%s (crip "{(o 3)}.{(o 2)}.{(o 1)}.{(o 0)}:{(a-co:co q.u.f)}")]
+::  +j-text: a display string from X, or null when X gave none
+::
+++  j-text  |=(t=@t ^-(json ?:(=('' t) ~ [%s t])))
 ::  --- objects
-::  +ident-json: one entry of "ids".  .busy = a job for that ship is queued or running
+::  +ident-json: one entry of "ids".  .busy = a job for that ship is queued or
+::  running.  "checked" is the last time the pinned chain verified, "tried"
+::  the last attempt.  "replies" is information only
 ::
 ++  ident-json
   |=  [who=@p i=ident busy=?]
@@ -48,22 +54,25 @@
   %-  j-obj
   :~  ['ship' (j-ship who)]
       ['nym' s+nym.p]
-      ['status' (j-tag status.i)]
-      ['attested' b+attested.i]
-      ['accepted' b+accepted.i]
-      ['loose' b+loose.i]
-      ['source' (j-tag source.i)]
-      ['checking' b+busy]
-      ['x' (j-obj ~[['id' (j-id author.p)] ['handle' s+handle.p] ['name' s+name.p]])]
+      ['handle' (j-text handle.p)]
+      ['name' (j-text name.p)]
+      ['author' (j-id author.p)]
       ['root' (j-id root.p)]
       ['tip' (j-id tip.p)]
       ['chain' a+(turn chain.p j-id)]
+      ['events' (j-num (lent chain.p))]
       ['life' (j-num life.point.p)]
       ['rift' (j-num rift.point.p)]
       ['fief' (j-fief fief.point.p)]
+      ['created' (j-text created.p)]
       ['replies' (j-num replies.p)]
+      ['status' (j-tag status.i)]
+      ['attested' b+attested.i]
+      ['source' (j-tag source.i)]
+      ['checking' b+busy]
       ['first' (j-secs first.i)]
       ['checked' (j-secs checked.i)]
+      ['tried' (j-secs tried.i)]
       ['due' (j-secs due.i)]
       ['strikes' (j-num strikes.i)]
       ['rival' ?~(rival.i ~ (j-id u.rival.i))]
@@ -98,22 +107,28 @@
       ['until' (j-secs until.c)]
       ['tip' (j-id tip.c)]
   ==
-::  +own-json: the "own" object (CONTRACT 4.6).
-::    .x     our pass is %x
+::  +own-json: the "own" object (CONTRACT 4.6).  every key is always present.
+::    .nym   the mnemonym of .our, if it can be computed
+::    .pas   the root and tip ids of our own pass; ~ = our pass is not %x
 ::    .rec   our own record, if any;  .mine  the last failure of our own chain check
 ::    .jl .jr  jael /lyfe/our and /ryft/our
-::  "none": .x is false.  "pending": no record and no failure.  "verified": a
-::  %verified record with no failure.  "failed": anything else, with why.
+::  "none": our pass is not %x.  "pending": no record and no failure.
+::  "verified": a %verified record with no failure.  "failed": anything else,
+::  with why.  "checked" is the last SUCCESSFUL check of our own thread
 ::
 ++  own-json
-  |=  [our=@p x=? rec=(unit ident) mine=(unit @tas) jl=(unit @ud) jr=(unit @ud)]
+  |=  $:  our=@p  nym=(unit @t)  pas=(unit [root=@ud tip=@ud])
+          rec=(unit ident)  mine=(unit @tas)  jl=(unit @ud)  jr=(unit @ud)
+      ==
   ^-  json
   =/  nul=json  ~
-  ?.  x
+  =/  nam=json  ?~(nym ~ [%s u.nym])
+  ?~  pas
     %-  j-obj
-    :~  ['ship' (j-ship our)]  ['x' b+|]  ['state' s+'none']  ['why' nul]
-        ['life' nul]  ['rift' nul]  ['jael_life' nul]  ['jael_rift' nul]
-        ['match' nul]  ['replies' nul]
+    :~  ['ship' (j-ship our)]  ['nym' nam]  ['x' b+|]  ['state' s+'none']  ['why' nul]
+        ['handle' nul]  ['name' nul]  ['author' nul]  ['root' nul]  ['tip' nul]
+        ['events' nul]  ['life' nul]  ['rift' nul]  ['jael_life' nul]  ['jael_rift' nul]
+        ['match' nul]  ['fief' nul]  ['checked' nul]  ['created' nul]  ['replies' nul]
     ==
   =/  why=(unit @tas)
     ?^  mine  mine
@@ -122,9 +137,16 @@
     ?:(?=(%verified status.u.rec) ~ `status.u.rec)
   %-  j-obj
   :~  ['ship' (j-ship our)]
+      ['nym' nam]
       ['x' b+&]
       ['state' s+?^(why 'failed' ?~(rec 'pending' 'verified'))]
       ['why' ?~(why ~ (j-tag u.why))]
+      ['handle' ?~(rec ~ (j-text handle.proof.u.rec))]
+      ['name' ?~(rec ~ (j-text name.proof.u.rec))]
+      ['author' ?~(rec ~ (j-id author.proof.u.rec))]
+      ['root' (j-id ?~(rec root.u.pas root.proof.u.rec))]
+      ['tip' (j-id ?~(rec tip.u.pas tip.proof.u.rec))]
+      ['events' ?~(rec ~ (j-num (lent chain.proof.u.rec)))]
       ['life' ?~(rec ~ (j-num life.point.proof.u.rec))]
       ['rift' ?~(rec ~ (j-num rift.point.proof.u.rec))]
       ['jael_life' ?~(jl ~ (j-num u.jl))]
@@ -132,17 +154,29 @@
       :-  'match'
       ?~  rec  ~
       b+&(=(`life.point.proof.u.rec jl) =(`rift.point.proof.u.rec jr))
+      ['fief' ?~(rec ~ (j-fief fief.point.proof.u.rec))]
+      ['checked' ?~(rec ~ (j-secs checked.u.rec))]
+      ['created' ?~(rec ~ (j-text created.proof.u.rec))]
       ['replies' ?~(rec ~ (j-num replies.proof.u.rec))]
   ==
+::  +j-tokens: the fetch tokens available now (mirror of +refill and
+::  +bucket-cap in lib/x-core: one per whole second, never above the cap)
+::
+++  j-cap  60
+++  j-tokens
+  |=  [=env b=[tok=@ud at=@da]]
+  ^-  @ud
+  ?:  (lte now.env at.b)  (min j-cap tok.b)
+  (min j-cap (add tok.b (div (sub now.env at.b) ~s1)))
 ::  +checking: the ships that have a job running or queued
 ::
 ++  checking
-  |=  state=state-0
+  |=  state=state-1
   ^-  (set @p)
   =/  subs=(list subject)
     %+  weld
       (turn ~(val by jobs.state) |=(j=job subject.j))
-    (turn queue.state |=([s=subject =source accept=?] s))
+    (turn queue.state |=([s=subject =source] s))
   %-  silt
   %+  murn  subs
   |=  s=subject
@@ -152,7 +186,7 @@
 ::  "ids" excludes our own ship; lists are in ship order, "adds" newest first
 ::
 ++  state-json
-  |=  [=env state=state-0 own=json csrf=(unit @t)]
+  |=  [=env state=state-1 own=json csrf=(unit @t)]
   ^-  json
   =/  busy  (checking state)
   =/  low   |=([a=[p=@p *] b=[p=@p *]] (lth p.a p.b))
@@ -167,7 +201,8 @@
       ['base' s+base.state]
       ['halt' ?~(halt.state ~ (j-secs u.halt.state))]
       ['refresh' (j-num (div refresh.state ~s1))]
-      ['strict' b+strict.state]
+      ['bucket' (j-obj ~[['tokens' (j-num (j-tokens env bucket.state))] ['cap' (j-num j-cap)]])]
+      ['bad' (j-num bad.state)]
       ['busy' (j-obj ~[['jobs' (j-num ~(wyt by jobs.state))] ['queued' (j-num (lent queue.state))]])]
       ['own' own]
       :-  'ids'
@@ -195,20 +230,16 @@
   =/  c  (cut 3 [i 1] t)
   ?.  &((gte c '0') (lte c '9'))  ~
   $(i +(i), acc (add (mul 10 acc) (sub c '0')))
-::  +de-add: {"tip":"<id>","accept":false}.  the id is a string, canonical,
-::  1..max-id; "accept" may be left out (then false) but must be a boolean
+::  +de-add: {"tip":"<id>"}.  the id is a string, canonical, 1..max-id.  any
+::  other key is ignored
 ::
 ++  de-add
   |=  jon=json
-  ^-  (unit [tip=@ud accept=?])
+  ^-  (unit @ud)
   ?.  ?=([%o *] jon)  ~
   =/  t  (~(get by p.jon) 'tip')
   ?.  ?=([~ %s *] t)  ~
-  ?~  id=(parse-id p.u.t)  ~
-  =/  a  (~(get by p.jon) 'accept')
-  ?~  a  `[u.id |]
-  ?.  ?=([%b *] u.a)  ~
-  `[u.id p.u.a]
+  (parse-id p.u.t)
 ::  +de-ship: {"ship":"~sampel-palnet"}
 ::
 ++  de-ship
@@ -219,26 +250,14 @@
   ?.  ?=([~ %s *] s)  ~
   ?:  (gth (met 3 p.u.s) 64)  ~
   (slaw %p p.u.s)
-::  +de-config: {"refresh":86400}, {"strict":true} or both.  ~ unless at least
-::  one key is present and every one present is well-typed
+::  +de-config: {"refresh":86400}.  ~ unless "refresh" is present and is a
+::  plain integer.  any other key is ignored
 ::
 ++  de-config
   |=  jon=json
-  ^-  (unit [refresh=(unit @ud) strict=(unit ?)])
+  ^-  (unit @ud)
   ?.  ?=([%o *] jon)  ~
   =/  r  (~(get by p.jon) 'refresh')
-  =/  s  (~(get by p.jon) 'strict')
-  ?:  &(?=(~ r) ?=(~ s))  ~
-  =/  ref=(unit (unit @ud))
-    ?~  r  `~
-    ?.  ?=([%n *] u.r)  ~
-    ?~  n=(plain p.u.r)  ~
-    ``u.n
-  ?~  ref  ~
-  =/  str=(unit (unit ?))
-    ?~  s  `~
-    ?.  ?=([%b *] u.s)  ~
-    ``p.u.s
-  ?~  str  ~
-  `[u.ref u.str]
+  ?.  ?=([~ %n *] r)  ~
+  (plain p.u.r)
 --

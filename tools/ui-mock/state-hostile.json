@@ -6,7 +6,6 @@
   "base": "<img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt;",
   "halt": null,
   "refresh": 86400,
-  "strict": false,
   "busy": {
     "jobs": 0,
     "queued": 0
@@ -14,31 +13,37 @@
   "csrf": "0v1a.2b3c4.d5e6f.7g8h9.mock0",
   "own": {
     "ship": "~sampel-ticlyr-dozzod-fipnus--binwet-marzod-ridlur-palnet",
+    "nym": "<img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt;",
     "x": true,
     "state": "verified",
     "why": null,
+    "handle": "<img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt;",
+    "name": "‮evil\u0000 <img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt; AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "author": "42\"><b>",
+    "root": "javascript:alert(1)",
+    "tip": 2000000000000000955,
+    "events": "<img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt;",
     "life": 1,
     "rift": 0,
     "jael_life": 1,
     "jael_rift": 0,
     "match": true,
-    "replies": 0
+    "fief": "<img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt;",
+    "checked": "<img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt;",
+    "created": "<img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt;BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "replies": "<img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt;"
   },
   "ids": [
     {
       "ship": "~nacmev-doplyr-tapfyl-ricmud--sibnul-habsyp-dacwyt-ricmud",
       "nym": "<img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt;",
+      "handle": "<img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt;",
+      "name": "‮evil\u0000 <img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt; AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "author": "42\"><b>",
       "status": "<img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt;",
       "attested": true,
-      "accepted": false,
-      "loose": false,
       "source": "<img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt;",
       "checking": false,
-      "x": {
-        "id": "42\"><b>",
-        "handle": "<img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt;",
-        "name": "‮evil\u0000 <img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt; AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-      },
       "root": "javascript:alert(1)",
       "tip": "2000000000000000111/../../evil?x=",
       "chain": [
@@ -53,18 +58,19 @@
       "due": 1796298400,
       "strikes": 0,
       "rival": "<img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt;",
-      "why": "<img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt;"
+      "why": "<img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt;",
+      "created": "<img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt;"
     },
     {
       "ship": "~x\"><script>alert(3)</script>",
       "nym": "",
+      "handle": null,
+      "name": null,
+      "author": null,
       "status": "verified",
       "attested": false,
-      "accepted": false,
-      "loose": true,
       "source": "manual",
       "checking": false,
-      "x": null,
       "root": null,
       "tip": 20000000000000001110,
       "chain": "nope",
@@ -77,13 +83,40 @@
       "due": 1796298400,
       "strikes": 0,
       "rival": null,
-      "why": null
+      "why": null,
+      "created": "Wed Nov 25 18:03:11 +0000 2026"
+    },
+    {
+      "ship": "~dozryx-tomlyn-fadwer-sigpex--bitmyr-lodnup-harsug-ticdev",
+      "nym": "‮.reversed.name",
+      "handle": "a/../../evil.example",
+      "name": "‮⁦⁧ rtl ⁩",
+      "author": "0042",
+      "status": "verified",
+      "attested": true,
+      "source": "packet",
+      "root": "007",
+      "tip": "-5"
+    },
+    {
+      "ship": "~mognus-pilwed-ralsyp-dolnet--tirmex-hobwyn-sampel-wacful"
+    },
+    "nope",
+    {
+      "ship": "~winfep-dablux-normeg-tidsul--racnyd-fosbel-mipter-lagryn",
+      "nym": ".harbor.velvet.quartz.ember",
+      "x": {
+        "id": "88",
+        "handle": "javascript:x",
+        "name": "<img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt;"
+      },
+      "status": "stale"
     }
   ],
   "cold": [
     {
       "ship": "<img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt;",
-      "why": "unsettled",
+      "why": "conflict",
       "tries": "<img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt;",
       "until": "<img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt;",
       "tip": "<img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt;"
@@ -95,11 +128,12 @@
       "at": 1796212800,
       "state": "failed",
       "ship": "<img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt;",
-      "why": "unsettled"
+      "why": "conflict"
     }
   ],
   "block": [
     "<img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt;",
     "~winfep-dablux-normeg-tidsul--racnyd-fosbel-mipter-lagryn"
-  ]
+  ],
+  "bucket": "<img src=x onerror=alert(1)><script>alert(2)</script>\"'&lt;"
 }

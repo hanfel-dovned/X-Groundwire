@@ -1,6 +1,6 @@
 ::  lib/x-core.hoon: the job machine of the %x agent.  pure: no scry, no bowl.
 ::
-::    SPEC 5.4 (limits), 6 (admit, walk, settle), 7 (pin and floor),
+::    SPEC 5.4 (limits), 6 (admit, walk, settle), 7 (pin, fork rule, floor),
 ::    8 (refresh and withdrawal).  everything the agent decides is decided
 ::    here, so that it can be tested without a ship.
 ::
@@ -14,6 +14,7 @@
       nym-of=$-(@p (unit @t))
       lyfe=$-(@p (unit @ud))                    ::  jael /lyfe/<who>
       ryft=$-(@p (unit @ud))                    ::  jael /ryft/<who>
+      fyef=$-(@p (unit fief))                   ::  the fief jael holds for <who>
   ==
 ::  constants (SPEC 13)
 ::
@@ -55,6 +56,16 @@
   |=  [who=@p pon=point]
   ^-  card
   [%give %fact ~[/writs] %verdict !>(`verdict`[%x who `pon])]
+::  +give-point: the point a verdict carries (SPEC 6.4).  .had is the fief
+::  jael holds for the ship.  a point that would WITHDRAW it is given with
+::  that fief kept (and the sponsor a fief needs): jael turns a withdrawal
+::  into a %fief effect with no fief, and the release runtime dies on it
+::
+++  give-point
+  |=  [who=@p pon=point had=(unit fief)]
+  ^-  point
+  ?:  |(?=(^ fief.pon) ?=(~ had))  pon
+  pon(fief had, sponsor `who)
 ++  stale-card
   |=  who=@p
   ^-  card
@@ -100,7 +111,7 @@
 ::  +act +sweep (each ends with +retick).  the other arms are steps of those.
 ::
 ++  xc
-  |_  [=env state=state-0]
+  |_  [=env state=state-1]
   ++  test    !=('' base.state)
   ++  halted  ?~(halt.state | (lth now.env u.halt.state))
   ++  jitter  |=(who=@p `@dr`(mul ~s1 (mod (mug who) 3.600)))
@@ -205,7 +216,7 @@
     ?:  again  ~
     ?:  (gte (lent queue.state) max-queue)  `%queue-full
     ?.  ?=(%packet src)  ~
-    =/  n  (lent (skim queue.state |=([* s=source *] ?=(%packet s))))
+    =/  n  (lent (skim queue.state |=([* s=source] ?=(%packet s))))
     ?:((gte n max-packet-queue) `%queue-full ~)
   ::  +drop: what a refused admission leaves behind
   ::
@@ -235,19 +246,19 @@
   ::  --- queue and jobs
   ::
   ++  enq
-    |=  [sub=subject src=source accept=?]
+    |=  [sub=subject src=source]
     ^-  (quip card _state)
     =/  why  (admit sub src)
     ?^  why  [~ (drop sub src u.why)]
-    =.  queue.state  (snoc queue.state [sub src accept])
+    =.  queue.state  (snoc queue.state [sub src])
     pump
   ::  +pick: the first queue entry that may start, and the queue without it
   ::
   ++  pick
-    ^-  (unit [ent=[sub=subject src=source accept=?] que=(list [=subject =source accept=?])])
+    ^-  (unit [ent=[sub=subject src=source] que=(list [=subject =source])])
     =/  pak  (lent (skim ~(val by jobs.state) |=(j=job ?=(%packet source.j))))
-    =|  pre=(list [=subject =source accept=?])
-    =/  rest=(list [=subject =source accept=?])  queue.state
+    =|  pre=(list [=subject =source])
+    =/  rest=(list [=subject =source])  queue.state
     |-
     ?~  rest  ~
     ?:  |(!?=(%packet source.i.rest) (lth pak max-packet-jobs))
@@ -272,7 +283,7 @@
     =/  jid  next.state
     =.  next.state  +(jid)
     =.  jobs.state
-      (~(put by jobs.state) jid `job`[sub src accept.ent.u.nex ~ ~ ~ now.env])
+      (~(put by jobs.state) jid `job`[sub src ~ ~ ~ now.env])
     =^  cuz  state  (fetch jid (tip-of sub) 1)
     $(caz (weld caz cuz))
   ::  +refill: one token per whole second; the fraction is carried
@@ -415,7 +426,7 @@
       ?.  ?=(%ship -.sub)  `state
       ?.  ?&  chain
               ?|  ?=(flaw why)
-                  ?=(?(%gone %unsettled %regress %conflict) why)
+                  ?=(?(%gone %regress %conflict) why)
           ==  ==
         `state
       [~ (freeze who.sub (tip-of sub) why)]
@@ -427,7 +438,7 @@
     ?~  p  `state
     =/  who  who.u.p
     =/  was  status.i.u.p
-    =.  ids.state  (~(put by ids.state) who i.u.p(why `why, checked now.env))
+    =.  ids.state  (~(put by ids.state) who i.u.p(why `why, tried now.env))
     =^  caz  state
       ^-  (quip card _state)
       ?:  &(=(%edited why) ?=(%verified was))  (strike who)
@@ -492,56 +503,57 @@
     ^-  (quip card _state)
     =/  who  who.prf
     =/  f  (~(get by ids.state) who)
-    =/  same=?       ?~(f | =(pas.proof.u.f pas.prf))
-    =/  was-loose=?  ?~(f | &(same loose.u.f))
-    =/  was-acc=?    ?~(f | &(same accepted.u.f))
-    =/  was-att=?    ?~(f | &(same attested.u.f))
-    =/  replied=?    !=(0 replies.prf)
-    ::  the two flags of the record V11 (or V1) stores: CONTRACT 3.5, V8
-    ::
-    =/  lax=?  ?:(accept.j | ?:(same was-loose replied))
-    =/  acc=?  |(&(accept.j |(replied was-loose)) was-acc)
-    =/  att=?  |(?=(%packet source.j) was-att)
-    =/  lyf=@ud  life.point.prf
-    =/  ryf=@ud  rift.point.prf
-    ::  V1: our own chain.  a verdict would overwrite our own point
+    ::  V1: our own chain.  a verdict would overwrite our own point.  only
+    ::  the own-ship job records it: the record always describes the pass
+    ::  this ship runs with
     ::
     ?:  =(who our.env)
-      =.  state  (store prf f lax acc att %own)
+      ?.  ?=(%own source.j)  (fail jid %ours)
+      =.  state  (store prf f | %own ?~(f ~ rival.u.f))
       (done jid j who)
     ::  V2
     ::
     ?:  (~(has in block.state) who)  (fail jid %blocked)
-    ::  V3: never below the floor
-    ::
     =/  jl  (lyfe.env who)
     =/  jr  (ryft.env who)
-    =/  fl=@ud  (max ?~(f 0 life.point.proof.u.f) (fall jl 0))
-    =/  fr=@ud  (max ?~(f 0 rift.point.proof.u.f) (fall jr 0))
-    ?:  |((lth lyf fl) (lth ryf fr))  (fail jid %regress)
-    ::  V4: a different key at the same life is never installed
+    =/  lyf=@ud  life.point.prf
+    =/  ryf=@ud  rift.point.prf
+    =/  same=?  ?~(f | =(pas.proof.u.f pas.prf))
+    =/  att=?   |(?=(%packet source.j) ?~(f | &(same attested.u.f)))
+    ::  the fork rule (SPEC 7.1): with a record, the pinned chain decides
     ::
-    ?:  &(?=(^ f) =(lyf fl) !same)
+    =/  rel=(unit relation)  ?~(f ~ `(relate chain.proof.u.f chain.prf))
+    ::  V3: a stale claim.  with no record jael's numbers are the only floor
+    ::
+    =/  low=?
+      ?~  rel  |((lth lyf (fall jl 0)) (lth ryf (fall jr 0)))
+      ?=(%behind u.rel)
+    ?:  low  (fail jid %regress)
+    ::  V4: the later branch of a fork loses and is remembered as .rival.
+    ::  (the same ids with another pass: X served other content.  never installed)
+    ::
+    ?:  &(?=(^ f) ?=([~ %lose] rel))
       =.  ids.state  (~(put by ids.state) who u.f(rival `tip.prf))
       (fail jid %conflict)
+    ?:  &(?=([~ %same] rel) !same)  (fail jid %conflict)
     ::  V5: nothing new.  never re-give an identical point
     ::
     ?:  &(?=(^ f) same ?=(%verified status.u.f) =(jl `lyf))
       =/  i=ident
         %=  u.f
           checked   now.env
+          tried     now.env
           due       (due-of who until.prf)
           strikes   0
           sick      ~
           why       ~
           attested  att
-          accepted  acc
-          loose     lax
           source    ?:(?=(%manual source.j) %manual source.u.f)
             proof
           %=  proof.u.f
             handle   handle.prf
             name     name.prf
+            created  created.prf
             replies  replies.prf
             until    until.prf
           ==
@@ -552,39 +564,42 @@
     ::
     =/  rom=(each (unit @p) @tas)  ?^(f &+~ (room-for j prf))
     ?:  ?=(%| -.rom)  (fail jid p.rom)
-    ::  V8: an unsettled tip stops the job only under .strict
-    ::
-    ?:  &(strict.state !|(!replied accept.j &(same !was-loose)))
-      (fail jid %unsettled)
     ::  V9
     ::
     ?.  reg.env
       =^  caz  state  (fail jid %unregistered)
       [[anex-card caz] state]
-    ::  V10, V11
+    ::  V10, V11.  a fork switch replaces the pin: the earlier branch is
+    ::  another pier, so the peer's flows are dropped first (%ruin), whatever
+    ::  the source and whatever the two lives are
     ::
+    =/  switch=?  ?=([~ %win] rel)
     =?  ids.state  ?=(^ p.rom)  (~(del by ids.state) u.p.rom)
     =/  src=source
       ?.  ?=(?(%refresh %own) source.j)  source.j
       ?~(f %manual source.u.f)
-    =.  state  (store prf f lax acc att src)
+    =/  riv=(unit @ud)
+      ?~  f  ~
+      ?:(switch `tip.proof.u.f rival.u.f)
+    =.  state  (store prf f att src riv)
     =/  caz=(list card)
-      =/  ver  (verdict-card who point.prf)
-      ?:  &(!?=(%packet source.j) ?=(^ jr) (gth ryf u.jr))
+      =/  ver  (verdict-card who (give-point who point.prf (fyef.env who)))
+      ?:  |(switch &(!?=(%packet source.j) ?=(^ jr) (gth ryf u.jr)))
         ~[(ruin-card who) ver]
       ~[ver]
     =^  cuz  state  (done jid j who)
     [(weld caz cuz) state]
-  ::  +store: the record of a chain that verified now
+  ::  +store: the record of a chain that verified now.  .riv: the tip of a
+  ::  losing fork branch, if one was seen
   ::
   ++  store
-    |=  [prf=proof f=(unit ident) lax=? acc=? att=? src=source]
+    |=  [prf=proof f=(unit ident) att=? src=source riv=(unit @ud)]
     ^+  state
     =/  who  who.prf
     =/  i=ident
-      :*  prf  %verified  src  att  acc  lax
-          ?~(f now.env first.u.f)  now.env  (due-of who until.prf)
-          0  ~  ~  ~
+      :*  prf  %verified  src  att
+          ?~(f now.env first.u.f)  now.env  now.env  (due-of who until.prf)
+          0  ~  riv  ~
       ==
     =.  ids.state   (~(put by ids.state) who i)
     =.  cold.state  (~(del by cold.state) who)
@@ -626,7 +641,7 @@
     =/  rest=(list [who=@p d=ident])  t.l
     |-  ^-  (unit @p)
     ?~  rest  `who.best
-    $(rest t.rest, best ?:((lth checked.d.i.rest checked.d.best) i.rest best))
+    $(rest t.rest, best ?:((lth tried.d.i.rest tried.d.best) i.rest best))
   ::
   ::  --- operator actions (CONTRACT 4.4)
   ::
@@ -677,21 +692,13 @@
         %add
       =.  adds.state
         (scag max-adds `(list added)`[[tip.a now.env ~] adds.state])
-      (enq [%tip tip.a] %manual accept.a)
+      (enq [%tip tip.a] %manual)
     ::
         %recheck
       =/  f  (~(get by ids.state) who.a)
       ?~  f  `state
       =.  cold.state  (~(del by cold.state) who.a)
-      %^  enq  [%ship who.a pas.proof.u.f]
-        ?:(=(who.a our.env) %own %manual)
-      accepted.u.f
-    ::
-        %accept
-      =/  f  (~(get by ids.state) who.a)
-      ?~  f  `state
-      ?.  loose.u.f  `state
-      `state(ids (~(put by ids.state) who.a u.f(accepted &, loose |)))
+      (enq [%ship who.a pas.proof.u.f] ?:(=(who.a our.env) %own %manual))
     ::
         %forget  (forget who.a)
         %block
@@ -706,7 +713,6 @@
         %refresh
       `state(refresh (max refresh-min (min refresh-max (mul ~s1 secs.a))))
     ::
-        %strict  `state(strict on.a)
         %api-base
       ?.  ?&  (lte (met 3 url.a) max-base)
               ?|  =('http://127.0.0.1:' (end [3 17] url.a))
@@ -748,9 +754,7 @@
     |-  ^-  (quip card _state)
     ?~  lis  [caz state]
     =^  cuz  state
-      %^  enq  [%ship who.i.lis pas.proof.d.i.lis]
-        ?:(=(who.i.lis our.env) %own %refresh)
-      accepted.d.i.lis
+      (enq [%ship who.i.lis pas.proof.d.i.lis] ?:(=(who.i.lis our.env) %own %refresh))
     $(lis t.lis, caz (weld caz cuz))
   ::  +retick: keep one timer armed at the earliest due record, never sooner
   ::  than .tick-min from now
@@ -775,7 +779,7 @@
     ?~  old  ~[(tick-wait want)]
     ~[(tick-rest u.old) (tick-wait want)]
   ++  fin
-    |=  [caz=(list card) sat=state-0]
+    |=  [caz=(list card) sat=state-1]
     ^-  (quip card _state)
     =.  state  sat
     =^  cuz  state  retick
@@ -786,8 +790,8 @@
   ::  +writ: a %jael-writ.  the caller has checked sap.bowl and the domain.
   ::  there is no other source for a writ
   ::
-  ++  writ     |=([who=@p pas=@] (enqueue [%ship who pas] %packet |))
-  ++  enqueue  |=([sub=subject src=source accept=?] (fin (enq sub src accept)))
+  ++  writ     |=([who=@p pas=@] (enqueue [%ship who pas] %packet))
+  ++  enqueue  |=([sub=subject src=source] (fin (enq sub src)))
   ++  take     |=([jid=@ud pid=@ud try=@ud fet=fetched] (fin (take-in jid pid try fet)))
   ++  expire   |=([jid=@ud pid=@ud try=@ud] (fin (expire-in jid pid try)))
   ++  act      |=(a=action (fin (act-in a)))

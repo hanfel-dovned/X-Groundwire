@@ -20,7 +20,7 @@ import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from xgw import codec, keys, noun as N, obphon, verify, xapi
+from xgw import codec, keys, mnemonym, noun as N, obphon, verify, xapi
 from xgw.ship import STRAND_HEAD
 
 YES, NO = 0, 1
@@ -83,7 +83,7 @@ def _run(argv):
             return 1
         os.makedirs(os.path.join(pier, ".urb"))
         meta = {"who": obphon.num_to_patp(who), "pass": "%x" % pas, "life": life, "rift": rift, "desks": ["base"],
-                "aeon": {}, "running": False, "registered": False, "base": "", "strict": False, "ids": {},
+                "aeon": {}, "running": False, "registered": False, "base": "", "ids": {},
                 "adds": {}, "own": None, "committed": []}
     else:
         if not os.path.isdir(os.path.join(pier, ".urb")):
@@ -246,20 +246,26 @@ class FakeShip:
 
     def own(self):
         m = self.m
+        who = obphon.patp_to_num(m["who"])
+        sp = codec.split_pass(int(m["pass"], 16))
+        blank = {"ship": m["who"], "nym": mnemonym.nym_of(who), "x": True, "state": "pending", "why": None,
+                 "handle": None, "name": None, "author": None,
+                 "root": str(codec.parse_dat(sp[2])[1]), "tip": str(sp[3]), "events": None, "life": None, "rift": None,
+                 "jael_life": m["life"], "jael_rift": m["rift"], "match": None, "fief": None, "checked": None,
+                 "created": None, "replies": None}
         if m["own"] is None and m["base"]:
-            who = obphon.patp_to_num(m["who"])
-            o = {"ship": m["who"], "x": True, "state": "failed", "why": None, "life": None, "rift": None,
-                 "jael_life": m["life"], "jael_rift": m["rift"], "match": None, "replies": None}
+            o = dict(blank, state="failed")
             try:
-                p = verify.verify_chain(self.fetch, claim=(who, int(m["pass"], 16)), test=True, strict=False)
-                o.update(state="verified", life=p["life"], rift=p["rift"], replies=p["replies"],
+                p = verify.verify_chain(self.fetch, claim=(who, int(m["pass"], 16)), test=True)
+                o.update(state="verified", handle=p["handle"] or None, name=p["name"] or None, author=str(p["author"]),
+                         root=str(p["root"]), tip=str(p["tip"]), events=len(p["chain"]), life=p["life"],
+                         rift=p["rift"], fief=_fief(p["fief"]), checked=int(time.time()),
+                         created=p["created"] or None, replies=p["replies"],
                          match=(p["life"] == m["life"] and p["rift"] == m["rift"]))
             except verify.ChainError as e:
                 o["why"] = e.tag
             m["own"] = o
-        return m["own"] or {"ship": m["who"], "x": True, "state": "pending", "why": None, "life": None,
-                            "rift": None, "jael_life": m["life"], "jael_rift": m["rift"], "match": None,
-                            "replies": None}
+        return m["own"] or blank
 
     def peek(self, path, mark):
         m = self.m
@@ -269,7 +275,7 @@ class FakeShip:
             return N.cord(json.dumps(self.own()))
         if path == "state":
             st = {"our": m["who"], "now": int(time.time()), "registered": m["registered"], "test": bool(m["base"]),
-                  "base": m["base"], "halt": None, "refresh": 86400, "strict": m["strict"],
+                  "base": m["base"], "halt": None, "refresh": 86400, "bucket": {"tokens": 60, "cap": 60}, "bad": 0,
                   "busy": {"jobs": 0, "queued": 0}, "own": self.own(), "ids": list(m["ids"].values()), "cold": [],
                   "adds": list(m["adds"].values()), "block": []}
             return N.cord(json.dumps(st))
@@ -289,38 +295,52 @@ class FakeShip:
                 if m["base"] == "":
                     m["ids"], m["adds"], m["own"] = {}, {}, None
                 m["base"] = url
-        elif tag == "%strict":
-            m["strict"] = f[1] == "&"
         elif tag == "%add":
+            if len(f) != 2:
+                return                                    # a malformed action is ignored, like the agent does
             tip = int(f[1].replace(".", ""))
             add = {"tip": str(tip), "at": int(time.time()), "state": "failed", "ship": None, "why": None}
             try:
-                p = verify.verify_chain(self.fetch, tip=tip, test=True, strict=m["strict"], accept=f[2] == "&")
+                p = verify.verify_chain(self.fetch, tip=tip, test=True)
                 ship = obphon.num_to_patp(p["who"])
-                m["ids"][ship] = {
-                    "ship": ship, "nym": p["nym"], "status": "verified", "attested": False,
-                    "accepted": f[2] == "&" and p["replies"] > 0, "loose": p["loose"], "source": "manual",
-                    "checking": False, "x": {"id": str(p["author"]), "handle": p["handle"], "name": p["name"]},
-                    "root": str(p["root"]), "tip": str(p["tip"]), "chain": [str(c) for c in p["chain"]],
-                    "life": p["life"], "rift": p["rift"], "fief": None, "replies": p["replies"],
-                    "first": add["at"], "checked": add["at"], "due": add["at"] + 86400, "strikes": 0,
-                    "rival": None, "why": None}
-                add.update(state="verified", ship=ship)
+                old = m["ids"].get(ship)
+                rel = None if old is None else verify.relate([int(c) for c in old["chain"]], p["chain"])
+                if ship == m["who"]:
+                    add["why"] = "ours"
+                elif rel == "behind":
+                    add["why"] = "regress"
+                elif rel == "lose":                       # SPEC 7.1: the later branch of a fork is ignored
+                    old["rival"] = str(p["tip"])
+                    add["why"] = "conflict"
+                else:
+                    m["ids"][ship] = {
+                        "ship": ship, "nym": p["nym"], "handle": p["handle"] or None, "name": p["name"] or None,
+                        "author": str(p["author"]), "root": str(p["root"]), "tip": str(p["tip"]),
+                        "chain": [str(c) for c in p["chain"]], "events": len(p["chain"]), "life": p["life"],
+                        "rift": p["rift"], "fief": _fief(p["fief"]), "created": p["created"] or None,
+                        "replies": p["replies"], "status": "verified", "attested": False, "source": "manual",
+                        "checking": False, "first": old["first"] if old else add["at"], "checked": add["at"],
+                        "tried": add["at"], "due": add["at"] + 86400, "strikes": 0,
+                        "rival": old["tip"] if rel == "win" else (old["rival"] if old else None), "why": None}
+                    add.update(state="verified", ship=ship)
             except verify.ChainError as e:
                 add["why"] = e.tag
             m["adds"][str(tip)] = add
-        elif tag in ("%recheck", "%accept", "%forget"):
+        elif tag in ("%recheck", "%forget"):
             rec = m["ids"].get(f[1])
             if rec is None:
                 return
-            if tag == "%accept" and rec["loose"]:
-                rec.update(loose=False, accepted=True)
-            elif tag == "%forget":
+            if tag == "%forget":
                 rec["status"] = "forgot"
             elif tag == "%recheck":
-                rec["checked"] = int(time.time())
+                rec["checked"] = rec["tried"] = int(time.time())
         else:
             raise Goof("unknown poke", "poke-fail")
+
+
+def _fief(f):
+    return None if f is None else "%d.%d.%d.%d:%d" % ((f[0] >> 24) & 255, (f[0] >> 16) & 255, (f[0] >> 8) & 255,
+                                                       f[0] & 255, f[1])
 
 
 def _recvn(c, n):

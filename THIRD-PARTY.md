@@ -4,8 +4,8 @@ Everything under `vendor/` is an unchanged, byte-for-byte copy of a file from an
 `vendor/PINS` lists, for each one: the path inside the desk, the source repository, the commit, the source path
 and the sha256 of the file. `make verify-vendor` checks them. Do not edit files under `vendor/`.
 
-The licence of this repository's own files has not been decided (see README, "Licensing: to be decided").
-This file only records where the vendored files come from and reproduces the notice their licence requires.
+This repository carries no licence file yet (see README, "Licensing").
+This file records where the vendored files come from and reproduces the notice their licence requires.
 
 ## From urbit (`gwbtc/urbit`, branch `gw/release`, `pkg/base-dev/`) — MIT
 
@@ -36,20 +36,20 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.```
 
-## From gwbtc/groundwire (branch `gw/release`) — NO LICENCE FILE
+## From Groundwire, Urbit core, Dalten Collective and Tlon (as carried in gwbtc/groundwire, branch `gw/release`)
 
-That repository carries no licence. Redistribution of these files is an OPEN ITEM for the owner of this
-repository to settle before it is made public.
+Groundwire code is MIT. The docket files are Urbit core (MIT, notice above). `lib/schooner.hoon` is by Dalten
+Collective, with modifications credited in its header. `lib/test-agent.hoon` is a Tlon library.
 
 | desk path | source path | note |
 |---|---|---|
-| `lib/mnemonyms.hoon` | `gw-btc/lib/mnemonyms.hoon` | mnemonym encoder |
-| `fil/wordlists/english.txt` | `gw-btc/fil/wordlists/english.txt` | its 2,048-word list |
-| `lib/schooner.hoon` | `gw-btc/lib/schooner.hoon` | file header: "Dalten Collective, with modifications"; upstream licence not recorded in the source repository |
-| `lib/docket.hoon` | `gw-btc/lib/docket.hoon` | docket library as carried in the gw-btc desk |
+| `lib/mnemonyms.hoon` | `gw-btc/lib/mnemonyms.hoon` | Groundwire, MIT: mnemonym encoder |
+| `fil/wordlists/english.txt` | `gw-btc/fil/wordlists/english.txt` | Groundwire, MIT: its 2,048-word list |
+| `lib/schooner.hoon` | `gw-btc/lib/schooner.hoon` | Dalten Collective, with modifications credited in the file header |
+| `lib/docket.hoon` | `gw-btc/lib/docket.hoon` | Urbit core (MIT): docket library as carried in the gw-btc desk |
 | `sur/docket.hoon` | `gw-btc/sur/docket.hoon` | |
 | `mar/docket-0.hoon` | `gw-btc/mar/docket-0.hoon` | |
-| `lib/test-agent.hoon` (in `desk/lib/`, not `vendor/`) | `vendor/tlon-lib/lib/test-agent.hoon` | carried there as a vendored Tlon library; upstream licence not recorded in the source repository. **One line differs** from the source (`+do-leave`; the file header says what and why): the upstream line does not compile on the release kernel |
+| `lib/test-agent.hoon` (in `desk/lib/`, not `vendor/`) | `vendor/tlon-lib/lib/test-agent.hoon` | carried there as a vendored Tlon library. **One line differs** from the source (`+do-leave`; the file header says what and why): the upstream line does not compile on the release kernel |
 
 Python files that derive from gwbtc/groundwire (`tools/xgw/connsock.py` from `causeway/desktop/gw/`, and
-`tools/xgw/wordlist.txt`, the same word list) are in the same position.
+`tools/xgw/wordlist.txt`, the same word list) are Groundwire code (MIT).

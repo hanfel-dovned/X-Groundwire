@@ -1,4 +1,4 @@
-::  lib/x-verify.hoon: the chain walk.  pure, total.  SPEC section 6.
+::  lib/x-verify.hoon: the chain walk and the fork rule.  pure, total.  SPEC 6, 7.1.
 ::
 /-  *x
 /+  *x-codec, *x-post
@@ -79,7 +79,7 @@
     :+  %&  %&
     :*  who.u.made  pas.u.made  ?^(kno nym.u.kno nym.u.tev)  pon
         author.q  handle.q  name.q
-        id.q  id.tip  ids  replies.tip  until
+        id.q  id.tip  ids  replies.tip  until  created.q
     ==
   ::  an event
   ?:  (gth +(i) max-events)  |+%count
@@ -103,4 +103,16 @@
     ids    [id.q ids]
     tev    ?~(tev ev tev)
   ==
+::  +relate: the fork rule (SPEC 7.1).  .pin and .new are the event ids of two
+::  valid chains of ONE comet (same root, same author), event 1 first.  where
+::  they first differ the two posts are replies to the same parent, and the
+::  earlier reply (the lower id) is the canonical one.  total
+::
+++  relate
+  |=  [pin=(list @ud) new=(list @ud)]
+  ^-  relation
+  ?~  pin  ?~(new %same %ahead)
+  ?~  new  %behind
+  ?:  =(i.pin i.new)  $(pin t.pin, new t.new)
+  ?:((lth i.new i.pin) %win %lose)
 --

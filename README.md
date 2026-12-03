@@ -72,7 +72,9 @@ Rules for the two posts:
 - The root must be a top-level post, never edited, whose text is exactly the word `groundwire` (any case; nothing
   else in the post: no other word, hashtag, punctuation, link or image).
 - The `%spawn` reply must be exactly the text the tool printed: no extra words, emoji, links or media.
-  Never edit it. Restrict who can reply to it if you can.
+  Never edit it, and never delete it to post it again. Anyone may reply to it: other replies are never looked at.
+- Post each key reply ONCE. If your account ever posts two key replies to the same post (a fork), every verifier
+  follows the EARLIER one.
 - **Never delete the root post** unless you mean to kill the identity. That is the kill switch.
 
 To publish a fief add `--fief IP:PORT --publish-ip-ok` to `xgw begin`. Tool state (keys, pier, logs) lives in
@@ -83,6 +85,8 @@ To publish a fief add `--fief IP:PORT --publish-ip-ok` to `xgw begin`. Tool stat
 - **X is the trust root.** Nothing on X is signed. A verifier believes what X's CDN serves over TLS. X, its CDN,
   or anyone who can impersonate them to a verifier, can deny any identity, and can impersonate one to an operator
   who adds it by URL.
+- **Whoever controls the X account controls the comet. This is intended.** Taking over the account and posting a
+  key event is how the identity changes hands.
 - **Two credentials exist:** the *ring* (the signing seed, on the owner's disk) and the *X account*.
   - A peer verified from a packet needed both: Ames checked a signature by the key in the name, and the thread
     stated that key. The UI calls this "verified" (`attested`).
@@ -90,11 +94,33 @@ To publish a fief add `--fief IP:PORT --publish-ip-ok` to `xgw begin`. Tool stat
     Whoever controls the account can make an operator who re-adds it install a different encryption key.
 - The name commits the signing key and the root post id, nothing else. The encryption key, life, rift and fief
   are whatever the thread says.
-- A verifier pins the first chain it accepts for a name and never moves to a lower life or to a different key at
-  the same life. Background refresh never installs a different key.
+- A verifier pins the chain of event posts it accepts for a name. Shown another valid chain of that name it
+  takes newer events, ignores an older state, and where the two chains FORK (two replies by the author to the same
+  post) it follows the EARLIER reply - the lower post id - even if that means replacing what it held. Replies by
+  other accounts never count, and no reply count decides anything. Background refresh never installs a different
+  key.
 - The agent only ever gives positive verdicts and, rarely, a withdrawal ("stale notice") after three spaced
   observations over at least 24 hours that the thread is gone or edited while a control post still loads. It
   never gives a negative verdict.
+
+## Needs fixing
+
+This is a prototype. Three things must be fixed before anyone relies on it.
+
+1. **Nobody watches a thread move.** A verifier reads posts by id and cannot list the replies of a post, so it
+   never discovers a new key post on its own. A peer learns a new key only when the comet sends it a packet at
+   the higher life or its operator adds the new link. The intended behaviour is the X equivalent of watching an
+   ownership sat: every verifier polls each known thread every few minutes, sees a new reply by the author and
+   acts on it. That needs a source that can list an author's replies under a post.
+2. **The account holder can fork a comet.** They can post two different key replies to the same post (at the
+   root or anywhere down the chain) and show each to different peers. Each verifier accepts the branch it is
+   shown. The earlier reply is canonical, but that only takes effect once a verifier has seen both. The same
+   reply-listing source fixes this: a verifier that can see every reply by the author always picks the earliest.
+3. **The signing key cannot rotate.** On the release kernel the signing key is tied to the name, so `%rekey` and
+   `%breach` change only the encryption key and a leaked ring is permanent. This is a kernel limit; it lifts when
+   the kernel separates the name from the current signing key. The tooling here will then need the new ring
+   layout and a live rekey command. Once that lands, the thread is the only thing tying a key to a name, which
+   makes items 1 and 2 more important.
 
 ## Known limitations
 
@@ -107,15 +133,18 @@ Stated plainly. Section 14 of the spec has the full list.
    change only the encryption key. Whoever holds an old ring can sign for the name forever. The only kill switch
    is deleting the root post: new verifiers stop at once, verifiers that already pinned the identity only after
    three strikes over 24 hours.
-3. **A newer key event can be hidden from a new verifier.** A post cannot say "I am the latest"; only its reply
-   count hints at it. By default (`strict` off) a tip that has replies is accepted and flagged `loose`, so a fresh
-   verifier can be handed a *superseded* key (never one the thread did not state) and keeps it until it hears the
-   newer life. With `strict` on such a tip is refused, but then **any X user can block an identity at every new
-   verifier by replying to it**. Pick your poison; the default is the warning.
-4. **The account holder can equivocate** (two `%spawn` replies, two piers). Verifiers may then disagree about
-   which one is the comet.
-5. **Reachability** is as in "Network reality": %x-only, fief needed on one side, IP published with a fief, and
-   peers keep a withdrawn fief until their runtime restarts.
+3. **A newer key event can be hidden from a new verifier.** A post cannot say "I am the latest", and a verifier
+   reads posts by id: it cannot list the replies of a post. A fresh verifier can be handed a *superseded* key
+   (never one the thread did not state) and keeps it until it hears the newer life. Reply counts are not used as
+   a hint: anyone can reply on X, so they prove nothing, and a rule built on them let any X user block an identity.
+4. **Forks converge only when both branches are seen.** If the account posts two key replies to the same post,
+   the earlier one is canonical. A verifier that was only ever shown the later branch follows it until a packet or
+   an operator add shows it the earlier one; until then verifiers can disagree. The ship on the losing branch
+   cannot see that it lost. An event cannot be taken back by deleting it and posting again: verifiers that saw the
+   deleted one refuse the replacement for good.
+5. **Reachability** is as in "Network reality": %x-only, fief needed on one side, IP published with a fief, and a
+   fief cannot be withdrawn: verifiers that held it keep routing to the old address until the thread states a
+   new one (a defect of the release runtime, which dies when told a fief is gone; SPEC 6.4, 14.16).
 6. **Withdrawal is blunt and slow.** A stale notice resets message flows on one side only. It depends on one
    control post (id 20): if X removes that post, pinned verifiers never withdraw anything.
 7. **Records are the floor.** If a verifier loses its records (`|nuke`, eviction of a non-verified record, entering
@@ -126,13 +155,12 @@ Stated plainly. Section 14 of the spec has the full list.
    `attested` at the same life.
 10. **Kernel issues outside %x** remain (Ames state per junk name, and others listed in the spec, 14.9).
     Suspending the `%x` desk makes Jael snub every ship %x vouched for.
-11. **What has been run, and what has not** (spec 14.10; `docs/TESTING.md` has the commands and outputs). On a
-    fake ship booted from the release pill: the desk builds, 132 Hoon test arms pass, Jael registers the agent,
-    Jael's watch and pokes carry `sap.bowl == /jael`, a verdict / stale notice reaches Jael, `+on-load`
-    re-registers and its crash rule holds, the web surface answers as specified, `%gw-btc` coexists. **Not run:**
-    anything on a real comet (first boot with the loopback gateway stub, the own-ship chain, two comets talking
-    over Ames), any request to the real X endpoint, and a real `%spawn` post (whether X keeps the text byte for
-    byte — `xgw finalize` is the gate for that).
+11. **What has been run, and what has not** (`docs/TESTING.md` has the commands and outputs). On a fake ship
+    booted from the release pill: the desk builds, the Hoon suite passes, Jael registers the agent, a verdict
+    and a fork switch reach Jael, the state migration holds, the web surface answers as specified, `%gw-btc`
+    coexists. On one real comet against the real X endpoint: `begin`, a real `%spawn` post, `finalize`, first
+    boot, `install-desk`, and the agent verifying its own thread. **Not run:** two %x comets talking over Ames,
+    a `%rekey` or `%breach` on real X, a peer added from a real packet, Linux.
 12. Platforms: no Windows, no Intel macOS. No service manager: the ship runs until you stop it or reboot.
 
 ## Repository layout
@@ -169,30 +197,18 @@ Hoon tests of the agent run on a ship: `-test /=x=/tests`. Use a throwaway ship;
 `dist-x/`, checks that Clay took the commit, runs the tests and counts failures, crashes and files that did not
 build separately. `docs/TESTING.md` records a full run.
 
-## Licensing: to be decided
+## Licensing
 
-**This repository has no licence yet.** The owner has not chosen one; until a `LICENSE` file exists, no rights are
-granted to the project's own files. The `license+'MIT'` line in `desk/desk.docket-0` is a placeholder from the
-design and must be brought in line with whatever is chosen.
+X-Groundwire is a Groundwire project. This repository carries no licence file yet.
 
-Vendored files (unchanged copies; see `vendor/PINS` for the exact commit and hash):
+Vendored files are unchanged copies (see `vendor/PINS` for the exact commit and hash, and `THIRD-PARTY.md` for the
+notices):
 
-From **urbit** (`gwbtc/urbit`, `pkg/base-dev`; MIT, Copyright (c) 2015 Urbit; notice in `THIRD-PARTY.md`):
-
-- `lib/default-agent.hoon`, `lib/skeleton.hoon`, `lib/dbug.hoon`, `lib/server.hoon`, `lib/test.hoon`
-- `mar/hoon.hoon`, `mar/kelvin.hoon`, `mar/bill.hoon`, `mar/noun.hoon`, `mar/mime.hoon`, `mar/txt.hoon`,
-  `mar/txt-diff.hoon`, `mar/html.hoon`, `mar/js.hoon`, `mar/css.hoon`, `mar/json.hoon`
-
-From **gwbtc/groundwire** (that repository has **no licence file**; permission to redistribute is an open item):
-
-- `lib/mnemonyms.hoon`, `fil/wordlists/english.txt` — the mnemonym library and its word list
-- `lib/schooner.hoon` — header credits Dalten Collective, with modifications
-- `lib/docket.hoon`, `sur/docket.hoon`, `mar/docket-0.hoon` — as carried in the `gw-btc` desk
-- `lib/test-agent.hoon` — carried there under `vendor/tlon-lib`; our copy is `desk/lib/test-agent.hoon` with one
-  line changed so that it builds on the release kernel (see the file header)
-
-`tools/xgw/wordlist.txt` and `tools/xgw/connsock.py`, if present, also derive from gwbtc/groundwire and are in the
-same position.
-
-Before this repository is made public the owner needs to: choose a licence for the project's own files; get or
-confirm permission for the gwbtc/groundwire files (or replace them); fix the docket's `license` clause.
+- **Urbit** (`pkg/base-dev`, MIT, Copyright (c) 2015 Urbit): `lib/default-agent.hoon`, `lib/skeleton.hoon`,
+  `lib/dbug.hoon`, `lib/server.hoon`, `lib/test.hoon`, the `mar/` files, and the docket files
+  (`lib/docket.hoon`, `sur/docket.hoon`, `mar/docket-0.hoon`).
+- **Groundwire** (gwbtc/groundwire, MIT): `lib/mnemonyms.hoon` and its word list `fil/wordlists/english.txt`;
+  `tools/xgw/wordlist.txt` is the same list and `tools/xgw/connsock.py` is adapted from Causeway.
+- **Dalten Collective**: `lib/schooner.hoon`, with modifications credited in the file header.
+- **Tlon**: `desk/lib/test-agent.hoon`, with one line changed so that it builds on the release kernel (see the
+  file header).

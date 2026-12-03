@@ -24,7 +24,7 @@ class Bundle(unittest.TestCase):
         for line in b.split("\n"):
             self.assertNotRegex(line, r"^/[-+=*] ")
         self.assertIn("english=(list @t)", b)
-        self.assertEqual(len(evalcheck.vector_checks(V)), 317)
+        self.assertEqual(len(evalcheck.vector_checks(V)), 349)
 
     def test_literals(self):
         self.assertEqual(evalcheck.ux("0x518de38"), "0x518.de38")
@@ -39,7 +39,7 @@ class HoonVectors(unittest.TestCase):
     def test_every_vector_under_eval(self):
         total, failed, tail = evalcheck.run_vectors(EVAL)
         self.assertEqual(failed, [], tail)
-        self.assertEqual(total, 317)
+        self.assertEqual(total, 349)
 
     def test_check_chain_agrees_and_has_teeth(self):
         by = {s["name"]: s for s in V["walk"]}
@@ -87,9 +87,8 @@ def all_strands():
         sh.poke("hood", "kiln-commit", "!>([%x %.n])")
         sh.poke("hood", "kiln-install", "!>([%x our %x])")
         who = V["identity"]["who"]
-        for noun in ("[%add 2.000.000.000.000.000.111 |]", "[%add 20 &]", "[%recheck " + who + "]",
-                     "[%accept " + who + "]", "[%forget " + who + "]", "[%strict &]", "[%strict |]",
-                     "[%api-base 'http://127.0.0.1:8787']"):
+        for noun in ("[%add 2.000.000.000.000.000.111]", "[%add 20]", "[%recheck " + who + "]",
+                     "[%forget " + who + "]", "[%api-base 'http://127.0.0.1:8787']"):
             sh.poke_x(noun)
         sh.scry_loob("registered")
         from xgw import cli, keys
@@ -105,7 +104,7 @@ class Strands(unittest.TestCase):
     def test_every_strand_parses_as_hoon(self):
         """Syntax only (`ream`): the strand library is not in the eval subject, so nothing is type-checked."""
         strands = all_strands()
-        self.assertGreaterEqual(len(strands), 24)
+        self.assertGreaterEqual(len(strands), 21)
         expr = ("=/  srcs=(list @t)\n  :~  " + "\n      ".join(evalcheck.cord(s) for s in strands) + "\n  ==\n"
                 "(turn srcs |=(t=@t ?:(-:(mule |.((ream t))) %ok %bad)))\n")
         out = evalcheck.run_eval(EVAL, expr, 300)

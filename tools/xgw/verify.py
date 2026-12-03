@@ -1,4 +1,4 @@
-"""The chain walk and the tooling's policy helpers (Python twin of desk/lib/x-verify; SPEC 6.1 A4, 6.2, 6.3 V8).
+"""The chain walk and the fork rule (Python twin of desk/lib/x-verify; SPEC 6.1 A4, 6.2, 7.1).
 
 Split out of the reference twin that generated vectors/vectors.json.  The check ORDER is part of the contract:
 the vectors compare flaw tags.  `walk` keeps no state: it re-checks every post in hand on each call.
@@ -77,19 +77,28 @@ def walk(claim, pos, nym_of, test=False):
                        sponsor=(who if tev["fief"] is not None else None),
                        author=root["author"], handle=root["handle"], name=root["name"],
                        root=root["id"], tip=tip["id"], chain=[q["id"] for q in reversed(pos[:k])],
-                       replies=tip["replies"], until=max(q["until"] for q in pos)))
+                       replies=tip["replies"], until=max(q["until"] for q in pos), created=root["created"]))
 
-# ---------------- policy helpers for the tooling (SPEC 6.3 V8) ----------------
+# ---------------- the fork rule (SPEC 7.1) ----------------
+def relate(pin, new):
+    """How a shown event chain stands to the pinned one.  Both are the event ids of two valid chains of ONE
+    comet (same root, same author), event 1 first.  Where they first differ the two posts are replies to the same
+    parent, and the EARLIER reply (the lower id) is the canonical one.
+    -> "same" | "ahead" (the pin is a proper prefix: newer events) | "behind" (a stale claim)
+       | "win" (fork: the shown branch is the earlier reply) | "lose" (fork: it is the later reply)"""
+    for a, b in zip(pin, new):
+        if a != b:
+            return "win" if b < a else "lose"
+    if len(pin) == len(new): return "same"
+    return "ahead" if len(pin) < len(new) else "behind"
+
+# ---------------- the walk as the tooling runs it ----------------
 class ChainError(Exception):
     def __init__(self, tag): Exception.__init__(self, tag); self.tag = tag
-def settled(proof, accept=False, strict=True):
-    """V8 for a pass the caller has not pinned.  strict mirrors the agent's setting, but the DEFAULT here is True
-    (the agent's is off): the tooling checks the user's OWN new post, which must have no replies."""
-    return proof["replies"] == 0 or bool(accept) or not strict
-def verify_chain(fetch, claim=None, tip=None, test=False, strict=True, accept=False, nym_of=None):
-    if nym_of is None: nym_of = mnemonym.nym_of
+def verify_chain(fetch, claim=None, tip=None, test=False, nym_of=None):
     """fetch(id) -> (kind, value) as read_response.  Walks tip -> root; raises ChainError(tag).
-    The proof gains loose = (the tip has replies and nobody accepted); true only with strict=False."""
+    The proof's reply count is information only: no rule reads it (anyone on X can reply to any post)."""
+    if nym_of is None: nym_of = mnemonym.nym_of
     pid = split_pass(claim[1])[3] if claim is not None and split_pass(claim[1]) else tip
     if pid is None: raise ChainError("bad-id")
     pos = []
@@ -101,7 +110,4 @@ def verify_chain(fetch, claim=None, tip=None, test=False, strict=True, accept=Fa
         if r[0] == "flaw": raise ChainError(r[1])
         if r[0] == "ok": break
         pid = r[1]
-    proof = dict(r[1])
-    if not settled(proof, accept, strict): raise ChainError("unsettled")
-    proof["loose"] = proof["replies"] > 0 and not accept
-    return proof
+    return dict(r[1])

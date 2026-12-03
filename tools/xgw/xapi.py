@@ -61,8 +61,8 @@ def post_of(jon, want):
             and all(isinstance(x, str) for x in ids)):
         return ("junk", "edit-fields")
     edited = ie or ise or ids != [str(pid)]
-    cc = jon.get("conversation_count")
-    if isinstance(cc, bool) or not isinstance(cc, int) or cc < 0 or cc > 9999999999: return ("junk", "replies")
+    cc = jon.get("conversation_count")                        # information only (SPEC 5.2): a missing or odd one is 0
+    if isinstance(cc, bool) or not isinstance(cc, int) or cc < 0 or cc > 9999999999: cc = 0
     um = _s(ec, "editable_until_msecs", 13)
     until = int(um) if (um is not None and re.match(r"(0|[1-9][0-9]{0,12})\Z", um)) else 0
     return ("post", dict(id=pid, author=uid, handle=_s(usr, "screen_name", 64) or "",

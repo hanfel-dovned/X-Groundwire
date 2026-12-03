@@ -4,8 +4,8 @@
     httpcheck.py --pier P [--port N]
 
 Logs in with the ship's +code (read over conn.sock; never printed, never written anywhere), then walks the
-auth / CSRF / content-type / size / decode matrix and every route.  It changes two settings (`strict`,
-`refresh`) and puts them back.  Prints one line per check and exits 1 if any failed.
+auth / CSRF / content-type / size / decode matrix and every route.  It changes one setting (`refresh`) and
+puts it back.  Prints one line per check and exits 1 if any failed.
 """
 import argparse
 import http.client
@@ -95,7 +95,7 @@ def main():
     check("guest GET /apps/x/ -> 307", r[0] == 307, str(r[0]))
     r = cl.call("GET", "/apps/x/api/state", auth=False)
     check("guest GET /api/state -> 401 auth", r[0] == 401 and err(r) == "auth" and secure(r[1]), "%s %s" % (r[0], r[2][:80]))
-    r = cl.call("POST", "/apps/x/api/config", body='{"strict":true}', headers={"content-type": "application/json"}, auth=False)
+    r = cl.call("POST", "/apps/x/api/config", body='{"refresh":7200}', headers={"content-type": "application/json"}, auth=False)
     check("guest POST /api/config -> 401 auth", r[0] == 401 and err(r) == "auth", str(r[0]))
     r = cl.call("GET", "/apps/x/app.js", auth=False)
     check("guest GET /apps/x/app.js -> 200 javascript", r[0] == 200 and "javascript" in r[1].get("content-type", "") and len(r[2]) > 1000 and secure(r[1]), "%s %s" % (r[0], r[1].get("content-type")))
@@ -110,35 +110,44 @@ def main():
     check("GET /apps/x/ -> 200 html", r[0] == 200 and b"/apps/x/app.js" in r[2], str(r[0]))
     r = cl.call("GET", "/apps/x/api/state")
     st = json.loads(r[2]) if r[0] == 200 else {}
-    keys = {"our", "now", "registered", "test", "base", "halt", "refresh", "strict", "busy", "csrf", "own", "ids", "cold", "adds", "block"}
-    check("GET /api/state -> 200 with every key of CONTRACT 4.6", r[0] == 200 and keys <= set(st), "%s missing %s" % (r[0], sorted(keys - set(st))))
+    keys = {"our", "now", "registered", "test", "base", "halt", "refresh", "bucket", "bad", "busy", "csrf", "own", "ids", "cold", "adds", "block"}
+    check("GET /api/state -> 200 with exactly the keys of CONTRACT 4.6", r[0] == 200 and keys == set(st), "%s missing %s extra %s" % (r[0], sorted(keys - set(st)), sorted(set(st) - keys)))
+    own_keys = {"ship", "nym", "x", "state", "why", "handle", "name", "author", "root", "tip", "events", "life", "rift",
+                "jael_life", "jael_rift", "match", "fief", "checked", "created", "replies"}
+    own = st.get("own") if isinstance(st.get("own"), dict) else {}
+    check("state.own has exactly its 20 keys", own_keys == set(own), "missing %s extra %s" % (sorted(own_keys - set(own)), sorted(set(own) - own_keys)))
+    check("no key of the removed settled-tip rule", "strict" not in st and all("loose" not in p and "accepted" not in p for p in st.get("ids") or []))
     csrf = st.get("csrf", "")
     if a.dump_state:
         Path(a.dump_state).write_text(json.dumps(dict(st, csrf="0v0"), indent=1) + "\n")
     check("state.csrf is a @uv token", isinstance(csrf, str) and csrf.startswith("0v") and len(csrf) > 20)
     check("state.registered is true", st.get("registered") is True, repr(st.get("registered")))
-    was_strict, was_refresh = st.get("strict"), st.get("refresh")
+    was_refresh = st.get("refresh")
     J = {"content-type": "application/json", "x-csrf-token": csrf}
 
-    r = cl.call("POST", "/apps/x/api/config", body='{"strict":true}', headers={"content-type": "application/json"})
+    r = cl.call("POST", "/apps/x/api/config", body='{"refresh":7200}', headers={"content-type": "application/json"})
     check("POST without x-csrf-token -> 403 csrf", r[0] == 403 and err(r) == "csrf", "%s %s" % (r[0], r[2][:80]))
-    r = cl.call("POST", "/apps/x/api/config", body='{"strict":true}', headers={"content-type": "application/json", "x-csrf-token": "0v0"})
+    r = cl.call("POST", "/apps/x/api/config", body='{"refresh":7200}', headers={"content-type": "application/json", "x-csrf-token": "0v0"})
     check("POST with a wrong token -> 403 csrf", r[0] == 403 and err(r) == "csrf", str(r[0]))
-    r = cl.call("POST", "/apps/x/api/config", body='{"strict":true}', headers={"content-type": "text/plain", "x-csrf-token": csrf})
+    r = cl.call("POST", "/apps/x/api/config", body='{"refresh":7200}', headers={"content-type": "text/plain", "x-csrf-token": csrf})
     check("POST text/plain -> 415 content-type", r[0] == 415 and err(r) == "content-type", str(r[0]))
-    r = cl.call("POST", "/apps/x/api/config", body='{"strict":true,"pad":"' + "a" * 4096 + '"}', headers=J)
+    r = cl.call("POST", "/apps/x/api/config", body='{"refresh":7200,"pad":"' + "a" * 4096 + '"}', headers=J)
     check("POST of more than 4,096 bytes -> 413 too-large", r[0] == 413 and err(r) == "too-large", str(r[0]))
     r = cl.call("POST", "/apps/x/api/config", body="{not json", headers=J)
     check("POST unparseable -> 400 bad-json", r[0] == 400 and err(r) == "bad-json", str(r[0]))
     r = cl.call("POST", "/apps/x/api/config", body='{"other":1}', headers=J)
-    check("POST /config with neither key -> 400 bad-json", r[0] == 400 and err(r) == "bad-json", str(r[0]))
-    r = cl.call("POST", "/apps/x/api/add", body='{"tip":"007","accept":false}', headers=J)
+    check("POST /config without refresh -> 400 bad-json", r[0] == 400 and err(r) == "bad-json", str(r[0]))
+    r = cl.call("POST", "/apps/x/api/config", body='{"strict":true}', headers=J)
+    check("POST /config with the removed strict setting alone -> 400 bad-json", r[0] == 400 and err(r) == "bad-json", str(r[0]))
+    r = cl.call("POST", "/apps/x/api/accept", body='{"ship":"~sampel-palnet"}', headers=J)
+    check("POST /accept (removed) -> 404 not-found", r[0] == 404 and err(r) == "not-found", "%s %s" % (r[0], r[2][:80]))
+    r = cl.call("POST", "/apps/x/api/add", body='{"tip":"007"}', headers=J)
     check("POST /add with a non-canonical id -> 400 bad-id", r[0] == 400 and err(r) == "bad-id", "%s %s" % (r[0], r[2][:80]))
     r = cl.call("POST", "/apps/x/api/add", body='{"tip":"9223372036854775808"}', headers=J)
     check("POST /add with an id over 2^63-1 -> 400 bad-id", r[0] == 400 and err(r) == "bad-id", str(r[0]))
     r = cl.call("POST", "/apps/x/api/forget", body='{"ship":"zod"}', headers=J)
     check("POST /forget with a bad ship -> 400 bad-ship", r[0] == 400 and err(r) == "bad-ship", str(r[0]))
-    for route in ("recheck", "accept", "forget", "unblock"):
+    for route in ("recheck", "forget", "unblock"):
         r = cl.call("POST", "/apps/x/api/" + route, body='{"ship":"~sampel-palnet"}', headers=J)
         check("POST /%s for an unknown ship -> 200 ok" % route, r[0] == 200 and json.loads(r[2]).get("ok") is True, "%s %s" % (r[0], r[2][:80]))
     r = cl.call("GET", "/apps/x/api/nothing")
@@ -149,15 +158,15 @@ def main():
     check("POST /api/state -> 405", r[0] == 405, str(r[0]))
 
     # --- settings round trip, then restore
-    r = cl.call("POST", "/apps/x/api/config", body=json.dumps({"strict": not was_strict, "refresh": 7200}), headers=J)
+    r = cl.call("POST", "/apps/x/api/config", body=json.dumps({"refresh": 10800, "strict": True}), headers=J)
     s2 = json.loads(cl.call("GET", "/apps/x/api/state")[2])
-    check("POST /config changes strict and refresh", r[0] == 200 and s2.get("strict") == (not was_strict) and s2.get("refresh") == 7200, "%s %s %s" % (r[0], s2.get("strict"), s2.get("refresh")))
+    check("POST /config changes refresh (an unknown key beside it is ignored)", r[0] == 200 and s2.get("refresh") == 10800 and "strict" not in s2, "%s %s" % (r[0], s2.get("refresh")))
     r = cl.call("POST", "/apps/x/api/config", body=json.dumps({"refresh": 1}), headers=J)
     s2 = json.loads(cl.call("GET", "/apps/x/api/state")[2])
     check("refresh is clamped to one hour", s2.get("refresh") == 3600, repr(s2.get("refresh")))
-    cl.call("POST", "/apps/x/api/config", body=json.dumps({"strict": was_strict, "refresh": was_refresh}), headers=J)
+    cl.call("POST", "/apps/x/api/config", body=json.dumps({"refresh": was_refresh}), headers=J)
     s2 = json.loads(cl.call("GET", "/apps/x/api/state")[2])
-    check("settings restored", s2.get("strict") == was_strict and s2.get("refresh") == was_refresh)
+    check("setting restored", s2.get("refresh") == was_refresh)
 
     print("failed: %s" % ", ".join(bad) if bad else "all checks passed")
     return 1 if bad else 0

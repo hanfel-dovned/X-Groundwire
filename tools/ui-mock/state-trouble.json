@@ -6,7 +6,6 @@
   "base": "http://127.0.0.1:8551",
   "halt": 1796215800,
   "refresh": 3600,
-  "strict": true,
   "busy": {
     "jobs": 0,
     "queued": 0
@@ -14,31 +13,37 @@
   "csrf": "0v1a.2b3c4.d5e6f.7g8h9.mock0",
   "own": {
     "ship": "~sampel-ticlyr-dozzod-fipnus--binwet-marzod-ridlur-palnet",
+    "nym": ".granite.willow.sparrow.lagoon",
     "x": true,
     "state": "failed",
     "why": "edited",
+    "handle": "sampel_gw",
+    "name": "Sam P.",
+    "author": "1700000000000000042",
+    "root": "2000000000000000900",
+    "tip": "2000000000000000955",
+    "events": 2,
     "life": 2,
     "rift": 0,
     "jael_life": 1,
     "jael_rift": 0,
     "match": false,
+    "fief": null,
+    "checked": null,
+    "created": null,
     "replies": 4
   },
   "ids": [
     {
       "ship": "~nacmev-doplyr-tapfyl-ricmud--sibnul-habsyp-dacwyt-ricmud",
       "nym": ".resides.inscribed.teaspoon.bullfrog",
+      "handle": "alice",
+      "name": "Alice",
+      "author": "42",
       "status": "forgot",
       "attested": false,
-      "accepted": false,
-      "loose": false,
       "source": "packet",
       "checking": false,
-      "x": {
-        "id": "42",
-        "handle": "alice",
-        "name": "Alice"
-      },
       "root": "2000000000000000000",
       "tip": "2000000000000000111",
       "chain": [
@@ -53,22 +58,19 @@
       "due": 1796298400,
       "strikes": 0,
       "rival": null,
-      "why": null
+      "why": null,
+      "created": "Wed Nov 25 18:03:11 +0000 2026"
     },
     {
       "ship": "~dozryx-tomlyn-fadwer-sigpex--bitmyr-lodnup-harsug-ticdev",
       "nym": ".candle.orbit.pewter.lantern",
+      "handle": "alice",
+      "name": "Alice",
+      "author": "42",
       "status": "verified",
       "attested": false,
-      "accepted": true,
-      "loose": false,
       "source": "packet",
       "checking": false,
-      "x": {
-        "id": "42",
-        "handle": "alice",
-        "name": "Alice"
-      },
       "root": "2000000000000000000",
       "tip": "2000000000000000111",
       "chain": [
@@ -83,13 +85,14 @@
       "due": 1796298400,
       "strikes": 1,
       "rival": "2000000000000000777",
-      "why": "unreachable"
+      "why": "unreachable",
+      "created": "Wed Nov 25 18:03:11 +0000 2026"
     }
   ],
   "cold": [
     {
       "ship": "~tabred-ropmyl-hadsev-walnux--lissem-pocdyr-figbus-nartep",
-      "why": "unsettled",
+      "why": "conflict",
       "tries": 1,
       "until": 1796212900,
       "tip": "2000000000000000511"
@@ -101,7 +104,7 @@
       "at": 1796212750,
       "state": "failed",
       "ship": null,
-      "why": "unsettled"
+      "why": "conflict"
     }
   ],
   "block": [

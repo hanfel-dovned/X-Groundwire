@@ -1,4 +1,5 @@
 """xapi.py: all 74 fetch classifications of vectors.json (posts compared field by field), URL -> id, fetch."""
+import json
 import os
 import shutil
 import tempfile
@@ -47,8 +48,26 @@ class Fetch(unittest.TestCase):
                      ("retry", "status-5xx"), ("retry", "status"), ("junk", "empty-body"), ("junk", "too-large"),
                      ("junk", "not-json"), ("junk", "not-object"), ("junk", "empty-object"), ("junk", "no-typename"),
                      ("junk", "typename"), ("junk", "id"), ("junk", "wrong-id"), ("junk", "user-id"),
-                     ("junk", "text"), ("junk", "parent"), ("junk", "edit-fields"), ("junk", "replies")):
+                     ("junk", "text"), ("junk", "parent"), ("junk", "edit-fields")):
             self.assertIn(need, whys)
+        self.assertNotIn(("junk", "replies"), whys)             # the reply count can no longer make a post unusable
+
+    def test_the_reply_count_is_information_only(self):
+        """SPEC 5.2: conversation_count is optional.  Missing, mistyped or over-long it is 0, never junk."""
+        fx = json.loads(json.dumps(V["fixtures"]["spawn"]))
+        want = int(fx["id_str"])
+        base = xapi.post_of(fx, want)
+        self.assertEqual((base[0], base[1]["replies"]), ("post", 0))
+        for odd in ("0", "7", 0.5, -1, -0.0, True, False, None, [], {}, 10 ** 10, 1e3):
+            b = dict(fx, conversation_count=odd)
+            kind, val = xapi.post_of(b, want)
+            self.assertEqual((kind, val), ("post", base[1]), repr(odd))
+        b = dict(fx)
+        del b["conversation_count"]
+        self.assertEqual(xapi.post_of(b, want), base)
+        for n in (1, 7, 9999999999):                          # control: a plain count is kept
+            kind, val = xapi.post_of(dict(fx, conversation_count=n), want)
+            self.assertEqual((kind, val), ("post", dict(base[1], replies=n)))
 
     def test_transport(self):
         self.assertEqual(xapi.read_response(5, None, None), ("retry", "transport"))

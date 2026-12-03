@@ -6,7 +6,6 @@
   "base": "",
   "halt": null,
   "refresh": 86400,
-  "strict": false,
   "busy": {
     "jobs": 0,
     "queued": 0
@@ -14,14 +13,24 @@
   "csrf": "0v1a.2b3c4.d5e6f.7g8h9.mock0",
   "own": {
     "ship": "~zod",
+    "nym": null,
     "x": false,
     "state": "none",
     "why": null,
+    "handle": null,
+    "name": null,
+    "author": null,
+    "root": null,
+    "tip": null,
+    "events": null,
     "life": null,
     "rift": null,
     "jael_life": null,
     "jael_rift": null,
     "match": null,
+    "fief": null,
+    "checked": null,
+    "created": null,
     "replies": null
   },
   "ids": [],

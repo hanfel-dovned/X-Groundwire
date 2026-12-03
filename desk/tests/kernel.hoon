@@ -49,6 +49,21 @@
     %+  expect-eq  !>(`(unit [dom=@tas =ship res=(unit point:x)])``[%x who `full])
     !>((mole |.(;;([dom=@tas =ship res=(unit point:x)] (card-noun (verdict-card:x-core who full))))))
   ==
+++  test-jael-fief-scry
+  ::  the agent reads the fief jael holds from jael's /fief scry as
+  ::  (map @p fief:x).  arvo answers a scry only when the type jael produces
+  ::  nests in the type asked for
+  ::
+  ;:  weld
+    %+  expect-eq  !>(&)
+    !>((~(nest ut -:!>(*(map @p fief:x))) | -:!>(*(map ship fief))))
+    ::  a held fief put back into a point is still the kernel's point
+    ::
+    (same point:jael (give-point:x-core who bare `[%if .203.0.113.7 31.337]))
+    %+  expect-eq
+      !>(`point:x`[0 1 (my [1 [2 pas]] ~) `who `[%if .203.0.113.7 31.337]])
+    !>((give-point:x-core who bare `[%if .203.0.113.7 31.337]))
+  ==
 ++  test-verdict-teeth
   ::  a noun that is not a verdict does not fit (the check above can fail)
   ::
