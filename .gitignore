@@ -47,3 +47,9 @@ venv/
 # editor / OS
 .DS_Store
 *.swp
+
+# xrpc node: database and token
+*.sqlite3
+*.sqlite3-*
+x-token
+*.token

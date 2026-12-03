@@ -122,6 +122,9 @@ This is a prototype. Three things must be fixed before anyone relies on it.
    layout and a live rekey command. Once that lands, the thread is the only thing tying a key to a name, which
    makes items 1 and 2 more important.
 
+The fix for items 1 and 2 is started: `xrpc`, the X RPC node, watches threads with a paid X API token and serves
+post ids to verifiers (`docs/RPC.md`). The `%x` agent does not use it yet.
+
 ## Known limitations
 
 Stated plainly. Section 14 of the spec has the full list.
